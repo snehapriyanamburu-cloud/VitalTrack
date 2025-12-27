@@ -44,7 +44,6 @@ export default function HomePage() {
     const unsubscribers = medications.map(med => {
         const missedDosesRef = collection(firestore, 'users', user.uid, 'medications', med.id, 'missedDoses');
         return onSnapshot(missedDosesRef, (snapshot) => {
-            const today = new Date();
             snapshot.docs.forEach(doc => {
                 const missedDose = doc.data();
                 if (missedDose.missedDateTime) {
@@ -111,30 +110,31 @@ export default function HomePage() {
   const handleToggleTaken = useCallback((med: Medication) => {
     if (!user) return;
     
+    const currentStatus = medicationStatuses.get(med.id) || 'pending';
+    const newStatus = currentStatus === 'taken' ? 'pending' : 'taken';
+
     setMedicationStatuses(prev => {
         const newStatuses = new Map(prev);
-        const currentStatus = newStatuses.get(med.id);
-        
-        if (currentStatus === 'taken') {
-            newStatuses.set(med.id, 'pending');
-             toast({
-                title: 'Dose Marked as Pending',
-                description: `${med.name} dose status reset.`,
-            });
-        } else {
-            newStatuses.set(med.id, 'taken');
-             toast({
-                title: 'Dose Marked as Taken',
-                description: `${med.name} has been recorded.`,
-            });
-        }
+        newStatuses.set(med.id, newStatus);
         return newStatuses;
     });
+
+    if (newStatus === 'taken') {
+        toast({
+            title: 'Dose Marked as Taken',
+            description: `${med.name} has been recorded.`,
+        });
+    } else {
+        toast({
+            title: 'Dose Marked as Pending',
+            description: `${med.name} dose status reset.`,
+        });
+    }
 
     if (activeAlarm?.id === med.id) {
         dismissAlarm();
     }
-  }, [user, toast, activeAlarm, dismissAlarm]);
+  }, [user, toast, activeAlarm, dismissAlarm, medicationStatuses]);
   
   const handleTakeFromNotification = useCallback((med: Medication) => {
     setMedicationStatuses(prev => new Map(prev).set(med.id, 'taken'));
