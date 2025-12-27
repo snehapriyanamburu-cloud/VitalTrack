@@ -3,8 +3,9 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { onAuthStateChanged, User, signOut as firebaseSignOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
+import { setDocumentNonBlocking } from '@/firebase';
 
 interface AuthContextType {
   user: User | null;
@@ -49,9 +50,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signUp = async (email: string, pass: string, profileData: Omit<UserProfile, 'id'>) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
     const user = userCredential.user;
-    // Create user profile in Firestore
-    await setDoc(doc(db, 'users', user.uid), profileData);
-    setProfile({ id: user.uid, ...profileData });
+    
+    const fullProfile: UserProfile = {
+      id: user.uid,
+      ...profileData
+    };
+
+    // Create user profile in Firestore using non-blocking write
+    setDocumentNonBlocking(doc(db, 'users', user.uid), fullProfile, {});
+    
+    setProfile(fullProfile);
     return userCredential;
   };
 
