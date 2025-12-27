@@ -4,14 +4,16 @@ import { Medication } from '@/lib/types';
 import Image from 'next/image';
 import { Card, CardContent } from '../ui/card';
 import Link from 'next/link';
-import { Clock } from 'lucide-react';
+import { Clock, CheckCircle } from 'lucide-react';
 import { format, parse } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 interface MedicationCardProps {
   medication: Medication;
+  isTaken?: boolean;
 }
 
-export default function MedicationCard({ medication }: MedicationCardProps) {
+export default function MedicationCard({ medication, isTaken = false }: MedicationCardProps) {
   const formatTime = (time: string) => {
     try {
       // Assuming time is "HH:mm"
@@ -24,7 +26,10 @@ export default function MedicationCard({ medication }: MedicationCardProps) {
 
   return (
     <Link href={`/medication/${medication.id}`} passHref>
-        <Card className="hover:bg-gray-50 transition-colors shadow-sm hover:shadow-md">
+        <Card className={cn(
+          "transition-all shadow-sm",
+          isTaken ? "bg-gray-100 hover:bg-gray-200 opacity-60" : "hover:bg-gray-50 hover:shadow-md"
+        )}>
           <CardContent className="p-4 flex items-center gap-4">
             <Image
               src={medication.imageUrl}
@@ -35,10 +40,19 @@ export default function MedicationCard({ medication }: MedicationCardProps) {
               data-ai-hint={medication.imageHint}
             />
             <div className="flex-grow">
-              <h3 className="font-bold text-lg">{medication.name}</h3>
+              <h3 className={cn("font-bold text-lg", isTaken && "line-through text-gray-500")}>{medication.name}</h3>
               <div className="flex items-center gap-2 text-sm text-gray-600 mt-1">
-                <Clock className="h-4 w-4" />
-                <span>{formatTime(medication.alarmTime)}</span>
+                {isTaken ? (
+                  <>
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    <span className="text-green-600 font-semibold">Taken</span>
+                  </>
+                ) : (
+                  <>
+                    <Clock className="h-4 w-4" />
+                    <span>{formatTime(medication.alarmTime)}</span>
+                  </>
+                )}
               </div>
             </div>
             <div className="text-right">

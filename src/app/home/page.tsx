@@ -5,18 +5,29 @@ import Header from '@/components/app/header';
 import MedicationCard from '@/components/app/medication-card';
 import { Medication } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { collection, query } from 'firebase/firestore';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { Loader2 } from 'lucide-react';
 import FullScreenNotification from '@/components/app/full-screen-notification';
 import { useAlarms } from '@/hooks/use-alarms';
 import { useToast } from '@/hooks/use-toast';
+import { isToday, parse } from 'date-fns';
 
 export default function HomePage() {
   const { user } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const [takenMedicationIds, setTakenMedicationIds] = useState<Set<string>>(new Set());
+  const [lastTakenResetDate, setLastTakenResetDate] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const today = new Date();
+    if (!lastTakenResetDate || !isToday(lastTakenResetDate)) {
+      setTakenMedicationIds(new Set());
+      setLastTakenResetDate(today);
+    }
+  }, [lastTakenResetDate]);
 
   const medicationsQuery = useMemoFirebase(() => {
     if (!user) return null;
@@ -26,25 +37,41 @@ export default function HomePage() {
   const { data: medications, isLoading: loading } = useCollection<Medication>(medicationsQuery);
 
   const { activeAlarm, dismissAlarm } = useAlarms(medications || []);
+  
+  const sortedMedications = useMemo(() => {
+    if (!medications) return [];
+
+    const now = new Date();
+    const currentTime = now.getHours() * 60 + now.getMinutes();
+
+    return [...medications].sort((a, b) => {
+      const isATaken = takenMedicationIds.has(a.id);
+      const isBTaken = takenMedicationIds.has(b.id);
+
+      if (isATaken && !isBTaken) return 1;
+      if (!isATaken && isBTaken) return -1;
+      
+      const timeA = parse(a.alarmTime, 'HH:mm', new Date());
+      const timeB = parse(b.alarmTime, 'HH:mm', new Date());
+
+      const minutesA = timeA.getHours() * 60 + timeA.getMinutes();
+      const minutesB = timeB.getHours() * 60 + timeB.getMinutes();
+
+      const diffA = (minutesA - currentTime + 24 * 60) % (24 * 60);
+      const diffB = (minutesB - currentTime + 24 * 60) % (24 * 60);
+
+      return diffA - diffB;
+    });
+  }, [medications, takenMedicationIds]);
 
   const handleTakeMedication = async (med: Medication) => {
     if (!user) return;
-    try {
-      // This dose is not used anywhere, so we can remove it.
-      
-      toast({
-        title: 'Dose Marked as Taken',
-        description: `${med.name} has been recorded.`,
-      });
-      dismissAlarm();
-    } catch (error) {
-      console.error('Error marking dose as taken: ', error);
-      toast({
-        title: 'Error',
-        description: 'Could not record dose.',
-        variant: 'destructive',
-      });
-    }
+    setTakenMedicationIds(prev => new Set(prev).add(med.id));
+    toast({
+      title: 'Dose Marked as Taken',
+      description: `${med.name} has been recorded.`,
+    });
+    dismissAlarm();
   };
 
   return (
@@ -56,10 +83,14 @@ export default function HomePage() {
           <div className="flex justify-center mt-8">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
-        ) : medications && medications.length > 0 ? (
+        ) : sortedMedications && sortedMedications.length > 0 ? (
           <div className="grid grid-cols-1 gap-4">
-            {medications.map((med) => (
-              <MedicationCard key={med.id} medication={med} />
+            {sortedMedications.map((med) => (
+              <MedicationCard 
+                key={med.id} 
+                medication={med} 
+                isTaken={takenMedicationIds.has(med.id)} 
+              />
             ))}
           </div>
         ) : (
