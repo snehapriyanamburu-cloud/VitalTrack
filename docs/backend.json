@@ -1,0 +1,191 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user's profile information.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user profile."
+        },
+        "username": {
+          "type": "string",
+          "description": "The user's display name or patient name."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The user's phone number."
+        },
+        "caretakerName": {
+          "type": "string",
+          "description": "The name of the user's caretaker."
+        },
+        "caretakerPhoneNumber": {
+          "type": "string",
+          "description": "The caretaker's phone number."
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "phoneNumber",
+        "caretakerName",
+        "caretakerPhoneNumber"
+      ]
+    },
+    "Medication": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Medication",
+      "type": "object",
+      "description": "Represents a medication and its schedule.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the medication."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N Medication)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the medication."
+        },
+        "image": {
+          "type": "string",
+          "description": "URL or reference to the medication image stored in Firebase Storage."
+        },
+        "schedule": {
+          "type": "string",
+          "description": "The schedule for the medication (Morning, Afternoon, Night)."
+        },
+        "alarmTime": {
+          "type": "string",
+          "description": "The time the alarm should trigger, in HH:MM AM/PM format."
+        },
+        "dosage": {
+          "type": "number",
+          "description": "The number of pills per dose."
+        },
+        "reminderType": {
+          "type": "string",
+          "description": "The reminder type (Before food, After food, Anytime)."
+        },
+        "remainingPills": {
+          "type": "number",
+          "description": "The number of remaining pills."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "image",
+        "schedule",
+        "alarmTime",
+        "dosage",
+        "reminderType",
+        "remainingPills"
+      ]
+    },
+    "MissedDose": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "MissedDose",
+      "type": "object",
+      "description": "Represents a missed medication dose.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the missed dose."
+        },
+        "medicationId": {
+          "type": "string",
+          "description": "Reference to Medication. (Relationship: Medication 1:N MissedDose)"
+        },
+        "missedDateTime": {
+          "type": "string",
+          "description": "The date and time the dose was missed.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "medicationId",
+        "missedDateTime"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profile information. The document ID is the user's UID from Firebase Authentication.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase Authentication UID of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/medications/{medicationId}",
+        "definition": {
+          "entityName": "Medication",
+          "schema": {
+            "$ref": "#/backend/entities/Medication"
+          },
+          "description": "Stores medication details for a specific user. Includes denormalized 'userId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase Authentication UID of the user."
+            },
+            {
+              "name": "medicationId",
+              "description": "Unique identifier for the medication."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/medications/{medicationId}/missedDoses/{missedDoseId}",
+        "definition": {
+          "entityName": "MissedDose",
+          "schema": {
+            "$ref": "#/backend/entities/MissedDose"
+          },
+          "description": "Stores missed dose information for a specific medication. Includes denormalized 'medicationId' to link back to the medication.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase Authentication UID of the user."
+            },
+            {
+              "name": "medicationId",
+              "description": "Unique identifier for the medication."
+            },
+            {
+              "name": "missedDoseId",
+              "description": "Unique identifier for the missed dose."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to ensure security, scalability, and ease of debugging, following the principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. It leverages denormalization and structural segregation to achieve these goals.\n\n*   **Authorization Independence:** The structure avoids `get()` calls in security rules by denormalizing authorization data. For example, the `medications` subcollection under each user profile includes a `userId` field, allowing direct access control based on `request.auth.uid` without needing to fetch the parent user document.\n*   **Structural Segregation:** Each collection is designed to contain documents with uniform security requirements. User profiles, medications, and missed doses are stored in separate collections or subcollections, simplifying security rules and preventing unintended access.\n*   **Access Modeling:** Uses path-based ownership (`/users/{userId}/medications/{medicationId}`) for user-owned data, ensuring clear ownership and straightforward security rules.\n*   **QAPs (Rules are not Filters):** The data structure supports secure `list` operations by structuring data in a way that allows security rules to efficiently authorize access without filtering data.\n*   **DBAC (No Custom Claims):** Uses the database as the source of truth for roles.\n\nThis structure enables robust security rules, atomic operations, and efficient data retrieval, making the application more maintainable and secure."
+  }
+}

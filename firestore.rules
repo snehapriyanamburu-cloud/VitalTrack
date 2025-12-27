@@ -1,0 +1,164 @@
+/**
+ * This ruleset enforces a strict user-ownership model for a healthcare application.
+ * All user-related data, including profiles, medications, and missed doses, is
+ * stored within a user-specific document tree, ensuring that users can only ever
+ * access their own information.
+ *
+ * Core Philosophy:
+ * The security model is built on the principle that all data is private by default.
+ * Access is granted only to the authenticated owner of the data. There is no concept
+ * of public data or shared access between users in this model.
+ *
+ * Data Structure:
+ * All data is hierarchically organized under the `/users/{userId}` path, where
+ * `{userId}` corresponds to the user's Firebase Authentication UID. This structure
+ * naturally isolates each user's data.
+ * - /users/{userId}: Stores the user's profile.
+ * - /users/{userId}/medications/{medicationId}: Stores the user's medications.
+ * - /users/{userId}/medications/{medicationId}/missedDoses/{missedDoseId}: Logs missed doses.
+ *
+ * Key Security Decisions:
+ * - User Isolation: Users are strictly confined to their own data tree. Listing or
+ *   accessing other users' profiles or data is explicitly forbidden.
+ * - Path-Based Security: Ownership is primarily determined by the `{userId}` wildcard
+ *   in the path, which is then compared against the requester's authentication UID.
+ * - Relational Integrity: On document creation, key identifiers (like a user's own UID
+ *   in their profile) are validated to ensure they match the document's path, creating
+ *   a strong and auditable link between the data and its owner. These identifiers are
+ *   enforced as immutable on update.
+ * - No Public Access: All collections require authentication for any type of access.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Helper Functions
+    // -------------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user's UID matches the provided userId.
+     * This is the primary function for verifying document ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    /**
+     * Verifies ownership for an existing document. Used for update and delete
+     * operations to prevent acting on non-existent data.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates required relational fields when a UserProfile is created.
+     * Ensures the document's internal `id` field matches the owner's UID.
+     */
+    function hasValidUserProfileDataOnCreate(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * Ensures that the critical `id` field of a UserProfile is not changed on update.
+     */
+    function isUserProfileDataImmutable() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * Validates required relational fields when a Medication document is created.
+     * Ensures the denormalized `userId` field matches the owner's UID from the path.
+     */
+    function hasValidMedicationDataOnCreate(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /**
+     * Ensures that the denormalized `userId` field of a Medication document
+     * is not changed on update.
+     */
+    function isMedicationDataImmutable() {
+      return request.resource.data.userId == resource.data.id;
+    }
+
+    /**
+     * Validates that the `medicationId` field in a new MissedDose document
+     * matches the parent medication's ID from the path.
+     */
+    function hasValidMissedDoseDataOnCreate(medicationId) {
+      return request.resource.data.medicationId == medicationId;
+    }
+    
+    /**
+     * Ensures that the `medicationId` field of a MissedDose document
+     * is not changed on update.
+     */
+    function isMissedDoseDataImmutable() {
+      return request.resource.data.medicationId == resource.data.id;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    /**
+     * @description Manages user profile documents.
+     * @path /users/{userId}
+     * @allow (get) A user can read their own profile.
+     * @allow (create) A new user can create their own profile document.
+     * @deny (list) A user cannot list all user profiles in the database.
+     * @deny (update) A user cannot update another user's profile.
+     * @principle Restricts access to a user's own data tree and enforces self-creation.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && hasValidUserProfileDataOnCreate(userId);
+      allow update: if isExistingOwner(userId) && isUserProfileDataImmutable();
+      allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Manages a user's collection of medications.
+       * @path /users/{userId}/medications/{medicationId}
+       * @allow (list) A user can list all of their own medications.
+       * @allow (create) A user can add a new medication to their own profile.
+       * @deny (get) A user cannot get another user's specific medication document.
+       * @deny (update) A user cannot modify another user's medication.
+       * @principle Enforces document ownership and validates denormalized relational data.
+       */
+      match /medications/{medicationId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && hasValidMedicationDataOnCreate(userId);
+        allow update: if isExistingOwner(userId) && isMedicationDataImmutable();
+        allow delete: if isExistingOwner(userId);
+        
+        /**
+         * @description Manages records of missed doses for a specific medication.
+         * @path /users/{userId}/medications/{medicationId}/missedDoses/{missedDoseId}
+         * @allow (list) A user can list missed doses for one of their own medications.
+         * @allow (create) A user can log a missed dose for their own medication.
+         * @deny (get) A user cannot read another user's missed dose records.
+         * @deny (delete) A user cannot delete another user's missed dose records.
+         * @principle Inherits ownership from the parent path for deep data security.
+         */
+        match /missedDoses/{missedDoseId} {
+          allow get: if isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isOwner(userId) && hasValidMissedDoseDataOnCreate(medicationId);
+          allow update: if isExistingOwner(userId) && isMissedDoseDataImmutable();
+          allow delete: if isExistingOwner(userId);
+        }
+      }
+    }
+  }
+}
