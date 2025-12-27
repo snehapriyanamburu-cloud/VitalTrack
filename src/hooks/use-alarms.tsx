@@ -19,14 +19,9 @@ export function useAlarms(medications: Medication[]) {
   const handleMissedDose = useCallback(async (med: Medication) => {
      if (!user) return;
      try {
-        await addDoc(collection(db, "doses"), {
-            userId: user.uid,
+        await addDoc(collection(db, 'users', user.uid, 'medications', med.id, 'missedDoses'), {
             medicationId: med.id,
-            medicationName: med.name,
-            medicationImageUrl: med.imageUrl,
-            medicationImageHint: med.imageHint || '',
-            scheduledAt: Timestamp.fromDate(new Date()), // This should be the actual scheduled time
-            status: "Missed",
+            missedDateTime: Timestamp.now(),
         });
         toast({
             title: "Dose Missed",
@@ -77,3 +72,5 @@ export function useAlarms(medications: Medication[]) {
 
   return { activeAlarm, dismissAlarm };
 }
+
+    

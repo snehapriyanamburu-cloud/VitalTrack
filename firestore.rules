@@ -87,7 +87,7 @@ service cloud.firestore {
      * is not changed on update.
      */
     function isMedicationDataImmutable() {
-      return request.resource.data.userId == resource.data.id;
+      return request.resource.data.userId == resource.data.userId;
     }
 
     /**
@@ -103,7 +103,7 @@ service cloud.firestore {
      * is not changed on update.
      */
     function isMissedDoseDataImmutable() {
-      return request.resource.data.medicationId == resource.data.id;
+      return request.resource.data.medicationId == resource.data.medicationId;
     }
 
     // -------------------------------------------------------------------------
@@ -162,3 +162,4 @@ service cloud.firestore {
     }
   }
 }
+    

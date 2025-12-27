@@ -21,6 +21,12 @@ export interface Medication {
   remainingPills: number;
 }
 
+export interface MissedDose {
+  id: string;
+  medicationId: string;
+  missedDateTime: Timestamp;
+}
+
 export interface Dose {
     id: string;
     userId: string;
@@ -32,3 +38,5 @@ export interface Dose {
     status: 'Taken' | 'Missed' | 'Scheduled';
     takenAt?: Timestamp;
 }
+
+    

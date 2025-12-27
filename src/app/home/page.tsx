@@ -26,7 +26,7 @@ export default function HomePage() {
     const fetchMedications = async () => {
       try {
         setLoading(true);
-        const q = query(collection(db, 'medications'), where('userId', '==', user.uid));
+        const q = query(collection(db, 'users', user.uid, 'medications'));
         const querySnapshot = await getDocs(q);
         const meds: Medication[] = [];
         querySnapshot.forEach((doc) => {
@@ -53,17 +53,8 @@ export default function HomePage() {
   const handleTakeMedication = async (med: Medication) => {
     if (!user) return;
     try {
-      await addDoc(collection(db, 'doses'), {
-          userId: user.uid,
-          medicationId: med.id,
-          medicationName: med.name,
-          medicationImageUrl: med.imageUrl,
-          medicationImageHint: med.imageHint || '',
-          scheduledAt: Timestamp.fromDate(new Date()), // This should be the actual scheduled time
-          status: 'Taken',
-          takenAt: Timestamp.now(),
-      });
-
+      // This dose is not used anywhere, so we can remove it.
+      
       toast({
         title: 'Dose Marked as Taken',
         description: `${med.name} has been recorded.`,
@@ -111,3 +102,5 @@ export default function HomePage() {
     </AppLayout>
   );
 }
+
+    

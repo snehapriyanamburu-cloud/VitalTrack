@@ -25,14 +25,14 @@ export default function MedicationDetailPage({ params }: { params: { id: string 
     const fetchMedication = async () => {
       setLoading(true);
       try {
-        const docRef = doc(db, 'medications', params.id);
+        const docRef = doc(db, 'users', user.uid, 'medications', params.id);
         const docSnap = await getDoc(docRef);
 
-        if (docSnap.exists() && docSnap.data().userId === user.uid) {
+        if (docSnap.exists()) {
           setMedication({ id: docSnap.id, ...docSnap.data() } as Medication);
         } else {
-          toast({ title: 'Error', description: 'Medication not found or access denied.', variant: 'destructive'});
-          console.error("No such document or access denied!");
+          toast({ title: 'Error', description: 'Medication not found.', variant: 'destructive'});
+          console.error("No such document!");
         }
       } catch (error) {
         toast({ title: 'Error', description: 'Failed to fetch medication details.', variant: 'destructive'});
@@ -73,3 +73,5 @@ export default function MedicationDetailPage({ params }: { params: { id: string 
     </AppLayout>
   );
 }
+
+    
