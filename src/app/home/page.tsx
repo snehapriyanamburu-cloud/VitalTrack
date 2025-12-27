@@ -5,50 +5,27 @@ import Header from '@/components/app/header';
 import MedicationCard from '@/components/app/medication-card';
 import { Medication } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
-import { useEffect, useState } from 'react';
-import { collection, query, where, getDocs, Timestamp, setDoc, doc, addDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { useMemo } from 'react';
+import { collection, query } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { Loader2 } from 'lucide-react';
 import FullScreenNotification from '@/components/app/full-screen-notification';
 import { useAlarms } from '@/hooks/use-alarms';
 import { useToast } from '@/hooks/use-toast';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export default function HomePage() {
   const { user } = useAuth();
-  const [medications, setMedications] = useState<Medication[]>([]);
-  const [loading, setLoading] = useState(true);
+  const firestore = useFirestore();
   const { toast } = useToast();
 
-  useEffect(() => {
-    if (!user) return;
+  const medicationsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(collection(firestore, 'users', user.uid, 'medications'));
+  }, [firestore, user]);
 
-    const fetchMedications = async () => {
-      try {
-        setLoading(true);
-        const q = query(collection(db, 'users', user.uid, 'medications'));
-        const querySnapshot = await getDocs(q);
-        const meds: Medication[] = [];
-        querySnapshot.forEach((doc) => {
-          meds.push({ id: doc.id, ...doc.data() } as Medication);
-        });
-        setMedications(meds);
-      } catch (error) {
-        console.error('Error fetching medications: ', error);
-        toast({
-          title: 'Error',
-          description: 'Could not fetch medications.',
-          variant: 'destructive',
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
+  const { data: medications, isLoading: loading } = useCollection<Medication>(medicationsQuery);
 
-    fetchMedications();
-  }, [user, toast]);
-
-  const { activeAlarm, dismissAlarm } = useAlarms(medications);
+  const { activeAlarm, dismissAlarm } = useAlarms(medications || []);
 
   const handleTakeMedication = async (med: Medication) => {
     if (!user) return;
@@ -79,7 +56,7 @@ export default function HomePage() {
           <div className="flex justify-center mt-8">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
-        ) : medications.length > 0 ? (
+        ) : medications && medications.length > 0 ? (
           <div className="grid grid-cols-1 gap-4">
             {medications.map((med) => (
               <MedicationCard key={med.id} medication={med} />
@@ -102,5 +79,3 @@ export default function HomePage() {
     </AppLayout>
   );
 }
-
-    
