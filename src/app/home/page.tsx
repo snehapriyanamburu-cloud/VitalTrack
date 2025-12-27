@@ -112,7 +112,7 @@ export default function HomePage() {
     
     const currentStatus = medicationStatuses.get(med.id) || 'pending';
     const newStatus = currentStatus === 'taken' ? 'pending' : 'taken';
-
+    
     setMedicationStatuses(prev => {
         const newStatuses = new Map(prev);
         newStatuses.set(med.id, newStatus);
@@ -137,7 +137,11 @@ export default function HomePage() {
   }, [user, toast, activeAlarm, dismissAlarm, medicationStatuses]);
   
   const handleTakeFromNotification = useCallback((med: Medication) => {
-    setMedicationStatuses(prev => new Map(prev).set(med.id, 'taken'));
+    setMedicationStatuses(prev => {
+        const newStatuses = new Map(prev);
+        newStatuses.set(med.id, 'taken');
+        return newStatuses;
+    });
     toast({
         title: 'Dose Marked as Taken',
         description: `${med.name} has been recorded.`,
