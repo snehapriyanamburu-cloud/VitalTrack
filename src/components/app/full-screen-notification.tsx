@@ -6,7 +6,7 @@ import { Button } from '../ui/button';
 import Image from 'next/image';
 import { Progress } from '../ui/progress';
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 
 interface FullScreenNotificationProps {
   medication: Medication;
@@ -30,38 +30,42 @@ export default function FullScreenNotification({ medication, onTake, onDismiss }
   // Simple sound simulation
   useEffect(() => {
     const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-
-    oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(440, audioContext.currentTime); // A4 note
-    gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 1);
-
-    oscillator.start();
-    oscillator.stop(audioContext.currentTime + 1);
     
-    const alarmInterval = setInterval(() => {
-        const osc = audioContext.createOscillator();
-        const gn = audioContext.createGain();
-        osc.connect(gn);
-        gn.connect(audioContext.destination);
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(660, audioContext.currentTime);
-        gn.gain.setValueAtTime(0.5, audioContext.currentTime);
-        gn.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.5);
-        osc.start();
-        osc.stop(audioContext.currentTime + 0.5);
-    }, 2000);
+    const playSound = () => {
+        if (audioContext.state === 'suspended') {
+            audioContext.resume();
+        }
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(660, audioContext.currentTime);
+        gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.5);
+
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + 0.5);
+    }
+
+    playSound();
+    const alarmInterval = setInterval(playSound, 2000);
 
     return () => {
       clearInterval(alarmInterval);
       audioContext.close();
     };
   }, []);
+  
+  const handleTake = () => {
+      onTake(medication);
+  }
+  
+  const handleDismiss = () => {
+      onDismiss();
+  }
 
   return (
     <div className="fixed inset-0 z-50 bg-background/90 backdrop-blur-sm flex items-center justify-center">
@@ -83,8 +87,11 @@ export default function FullScreenNotification({ medication, onTake, onDismiss }
           <p><span className="font-semibold">Instructions:</span> {medication.reminderType}</p>
         </CardContent>
         <CardFooter className="flex flex-col gap-4">
-          <Button size="lg" className="w-full h-16 text-xl" onClick={() => onTake(medication)}>
+          <Button size="lg" className="w-full h-16 text-xl" onClick={handleTake}>
             <Check className="mr-2 h-8 w-8" /> Taken
+          </Button>
+           <Button size="lg" variant="ghost" className="w-full" onClick={handleDismiss}>
+            Dismiss
           </Button>
           <Progress value={progress} className="h-2" />
         </CardFooter>
