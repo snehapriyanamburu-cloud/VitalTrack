@@ -4,10 +4,10 @@ import AppLayout from '@/components/app/app-layout';
 import MissedDoseCard from '@/components/app/missed-dose-card';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
-import { Dose, MissedDose, Medication } from '@/lib/types';
+import { MissedDose, Medication } from '@/lib/types';
 import { useEffect, useState } from 'react';
-import { collection, query, where, getDocs, orderBy, doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { collection, query, getDocs, orderBy } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -15,26 +15,27 @@ type MissedDoseWithMedication = MissedDose & { medication: Medication };
 
 export default function MissedDosesPage() {
   const { user } = useAuth();
+  const firestore = useFirestore();
   const [missedDoses, setMissedDoses] = useState<MissedDoseWithMedication[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !firestore) return;
 
     const fetchMissedDoses = async () => {
       setLoading(true);
       try {
-        const medicationsSnapshot = await getDocs(collection(db, 'users', user.uid, 'medications'));
+        const medicationsRef = collection(firestore, 'users', user.uid, 'medications');
+        const medicationsSnapshot = await getDocs(medicationsRef);
         const allMissedDoses: MissedDoseWithMedication[] = [];
 
         for (const medDoc of medicationsSnapshot.docs) {
           const medication = { id: medDoc.id, ...medDoc.data() } as Medication;
-          const q = query(
-            collection(db, 'users', user.uid, 'medications', medication.id, 'missedDoses'),
-            orderBy('missedDateTime', 'desc')
-          );
-          const missedDosesSnapshot = await getDocs(q);
+          const missedDosesRef = collection(firestore, 'users', user.uid, 'medications', medication.id, 'missedDoses');
+          const missedDosesQuery = query(missedDosesRef, orderBy('missedDateTime', 'desc'));
+          
+          const missedDosesSnapshot = await getDocs(missedDosesQuery);
           missedDosesSnapshot.forEach((doseDoc) => {
             allMissedDoses.push({
               ...(doseDoc.data() as MissedDose),
@@ -44,7 +45,11 @@ export default function MissedDosesPage() {
           });
         }
         
-        allMissedDoses.sort((a, b) => b.missedDateTime.toDate().getTime() - a.missedDateTime.toDate().getTime());
+        allMissedDoses.sort((a, b) => {
+            const timeA = a.missedDateTime?.toDate()?.getTime() || 0;
+            const timeB = b.missedDateTime?.toDate()?.getTime() || 0;
+            return timeB - timeA;
+        });
 
         setMissedDoses(allMissedDoses);
       } catch (error) {
@@ -60,7 +65,7 @@ export default function MissedDosesPage() {
     };
 
     fetchMissedDoses();
-  }, [user, toast]);
+  }, [user, firestore, toast]);
 
   return (
     <AppLayout>
@@ -88,5 +93,3 @@ export default function MissedDosesPage() {
     </AppLayout>
   );
 }
-
-    
