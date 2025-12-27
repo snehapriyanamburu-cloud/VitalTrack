@@ -163,9 +163,17 @@ service cloud.firestore {
       }
     }
 
-    // This rule enables the collectionGroup query in the home page to find all missedDoses for a user.
+    /**
+     * @description Enables collection group queries on `missedDoses`.
+     * @path /{path=**}/missedDoses/{missedDoseId}
+     * @allow (list) A user can list all of their own missed doses across all medications,
+     *             but only if the query explicitly filters for their UID.
+     * @principle Enforces that even broad queries are scoped to the requesting user's data.
+     *            This prevents a user from listing all missed doses in the entire database.
+     */
     match /{path=**}/missedDoses/{missedDoseId} {
-        allow list: if isSignedIn() && request.query.get('where')[0][2] == request.auth.uid;
+      allow list: if isSignedIn() 
+                  && request.auth.uid == request.resource.data.userId;
     }
   }
 }
