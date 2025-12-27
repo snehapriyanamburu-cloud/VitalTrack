@@ -5,36 +5,70 @@ import Header from '@/components/app/header';
 import MedicationCard from '@/components/app/medication-card';
 import { Medication } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
-import { useMemo, useState, useEffect } from 'react';
-import { collection, query } from 'firebase/firestore';
+import { useMemo, useState, useEffect, useCallback } from 'react';
+import { collection, query, collectionGroup, where, onSnapshot } from 'firebase/firestore';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { Loader2 } from 'lucide-react';
 import FullScreenNotification from '@/components/app/full-screen-notification';
 import { useAlarms } from '@/hooks/use-alarms';
 import { useToast } from '@/hooks/use-toast';
-import { isToday, parse } from 'date-fns';
+import { isToday, parse, format, startOfDay } from 'date-fns';
+
+export type MedicationStatus = 'pending' | 'taken' | 'missed';
 
 export default function HomePage() {
   const { user } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
-  const [takenMedicationIds, setTakenMedicationIds] = useState<Set<string>>(new Set());
-  const [lastTakenResetDate, setLastTakenResetDate] = useState<Date | null>(null);
+  
+  const [medicationStatuses, setMedicationStatuses] = useState<Map<string, MedicationStatus>>(new Map());
+  const [lastStatusResetDate, setLastStatusResetDate] = useState<Date | null>(null);
 
   useEffect(() => {
-    const today = new Date();
-    if (!lastTakenResetDate || !isToday(lastTakenResetDate)) {
-      setTakenMedicationIds(new Set());
-      setLastTakenResetDate(today);
+    const today = startOfDay(new Date());
+    if (!lastStatusResetDate || !isToday(lastStatusResetDate)) {
+      setMedicationStatuses(new Map());
+      setLastStatusResetDate(today);
     }
-  }, [lastTakenResetDate]);
-
+  }, [lastStatusResetDate]);
+  
   const medicationsQuery = useMemoFirebase(() => {
     if (!user) return null;
     return query(collection(firestore, 'users', user.uid, 'medications'));
   }, [firestore, user]);
 
-  const { data: medications, isLoading: loading } = useCollection<Medication>(medicationsQuery);
+  const { data: medications, isLoading: loadingMedications } = useCollection<Medication>(medicationsQuery);
+
+  const missedDosesQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(
+        collectionGroup(firestore, 'missedDoses'),
+        where('userId', '==', user.uid)
+    );
+  }, [firestore, user]);
+
+  useEffect(() => {
+    if (!missedDosesQuery) return;
+    const unsubscribe = onSnapshot(missedDosesQuery, (snapshot) => {
+        const today = new Date();
+        snapshot.docs.forEach(doc => {
+            const missedDose = doc.data();
+            const missedDate = missedDose.missedDateTime.toDate();
+            if (isToday(missedDate)) {
+                setMedicationStatuses(prev => {
+                    const newStatuses = new Map(prev);
+                    // Only set to missed if not already taken
+                    if (newStatuses.get(missedDose.medicationId) !== 'taken') {
+                        newStatuses.set(missedDose.medicationId, 'missed');
+                    }
+                    return newStatuses;
+                });
+            }
+        });
+    });
+    return () => unsubscribe();
+  }, [missedDosesQuery]);
+
 
   const { activeAlarm, dismissAlarm } = useAlarms(medications || []);
   
@@ -45,12 +79,6 @@ export default function HomePage() {
     const currentTime = now.getHours() * 60 + now.getMinutes();
 
     return [...medications].sort((a, b) => {
-      const isATaken = takenMedicationIds.has(a.id);
-      const isBTaken = takenMedicationIds.has(b.id);
-
-      if (isATaken && !isBTaken) return 1;
-      if (!isATaken && isBTaken) return -1;
-      
       const timeA = parse(a.alarmTime, 'HH:mm', new Date());
       const timeB = parse(b.alarmTime, 'HH:mm', new Date());
 
@@ -62,24 +90,52 @@ export default function HomePage() {
 
       return diffA - diffB;
     });
-  }, [medications, takenMedicationIds]);
+  }, [medications]);
 
-  const handleTakeMedication = async (med: Medication) => {
+  const handleToggleTaken = useCallback((med: Medication) => {
     if (!user) return;
-    setTakenMedicationIds(prev => new Set(prev).add(med.id));
+    
+    setMedicationStatuses(prev => {
+        const newStatuses = new Map(prev);
+        const currentStatus = newStatuses.get(med.id);
+        
+        if (currentStatus === 'taken') {
+            newStatuses.set(med.id, 'pending');
+             toast({
+                title: 'Dose Marked as Pending',
+                description: `${med.name} dose status reset.`,
+            });
+        } else {
+            newStatuses.set(med.id, 'taken');
+             toast({
+                title: 'Dose Marked as Taken',
+                description: `${med.name} has been recorded.`,
+            });
+        }
+        return newStatuses;
+    });
+
+    if (activeAlarm?.id === med.id) {
+        dismissAlarm();
+    }
+  }, [user, toast, activeAlarm, dismissAlarm]);
+  
+  const handleTakeFromNotification = useCallback((med: Medication) => {
+    setMedicationStatuses(prev => new Map(prev).set(med.id, 'taken'));
     toast({
-      title: 'Dose Marked as Taken',
-      description: `${med.name} has been recorded.`,
+        title: 'Dose Marked as Taken',
+        description: `${med.name} has been recorded.`,
     });
     dismissAlarm();
-  };
+  }, [toast, dismissAlarm]);
+
 
   return (
     <AppLayout>
       <Header />
       <div className="p-4 space-y-4">
         <h2 className="text-xl font-bold font-headline">Today&apos;s Medications</h2>
-        {loading ? (
+        {loadingMedications ? (
           <div className="flex justify-center mt-8">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
@@ -89,7 +145,8 @@ export default function HomePage() {
               <MedicationCard 
                 key={med.id} 
                 medication={med} 
-                isTaken={takenMedicationIds.has(med.id)} 
+                status={medicationStatuses.get(med.id) || 'pending'}
+                onToggleTaken={() => handleToggleTaken(med)}
               />
             ))}
           </div>
@@ -103,7 +160,7 @@ export default function HomePage() {
       {activeAlarm && (
         <FullScreenNotification 
           medication={activeAlarm}
-          onTake={handleTakeMedication}
+          onTake={handleTakeFromNotification}
           onDismiss={dismissAlarm}
         />
       )}

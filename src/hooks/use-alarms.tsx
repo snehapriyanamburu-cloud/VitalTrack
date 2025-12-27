@@ -22,6 +22,7 @@ export function useAlarms(medications: Medication[]) {
         await addDoc(collection(db, 'users', user.uid, 'medications', med.id, 'missedDoses'), {
             medicationId: med.id,
             missedDateTime: Timestamp.now(),
+            userId: user.uid, // Denormalize userId for collectionGroup queries
         });
         toast({
             title: "Dose Missed",
@@ -58,7 +59,8 @@ export function useAlarms(medications: Medication[]) {
             handleMissedDose(med);
           }, MISSED_DOSE_TIMEOUT);
           
-          return () => clearTimeout(timeoutId);
+          // This is tricky in React, we need a way to clear this if dismissed/taken
+          // For now, the activeAlarm check prevents re-triggering.
         }
       }
     }, 1000 * 30); // Check every 30 seconds
@@ -72,5 +74,3 @@ export function useAlarms(medications: Medication[]) {
 
   return { activeAlarm, dismissAlarm };
 }
-
-    

@@ -24,6 +24,7 @@ export interface Medication {
 export interface MissedDose {
   id: string;
   medicationId: string;
+  userId: string; // Denormalized for security rules/queries
   missedDateTime: Timestamp;
 }
 
@@ -38,5 +39,3 @@ export interface Dose {
     status: 'Taken' | 'Missed' | 'Scheduled';
     takenAt?: Timestamp;
 }
-
-    

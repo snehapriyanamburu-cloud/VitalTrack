@@ -91,19 +91,21 @@ service cloud.firestore {
     }
 
     /**
-     * Validates that the `medicationId` field in a new MissedDose document
-     * matches the parent medication's ID from the path.
+     * Validates that the `medicationId` and `userId` fields in a new MissedDose document
+     * match the parent medication's ID and user's ID from the path.
      */
-    function hasValidMissedDoseDataOnCreate(medicationId) {
-      return request.resource.data.medicationId == medicationId;
+    function hasValidMissedDoseDataOnCreate(userId, medicationId) {
+      return request.resource.data.medicationId == medicationId
+          && request.resource.data.userId == userId;
     }
     
     /**
-     * Ensures that the `medicationId` field of a MissedDose document
-     * is not changed on update.
+     * Ensures that the `medicationId` and `userId` fields of a MissedDose document
+     * are not changed on update.
      */
     function isMissedDoseDataImmutable() {
-      return request.resource.data.medicationId == resource.data.medicationId;
+      return request.resource.data.medicationId == resource.data.medicationId
+          && request.resource.data.userId == resource.data.userId;
     }
 
     // -------------------------------------------------------------------------
@@ -154,12 +156,16 @@ service cloud.firestore {
         match /missedDoses/{missedDoseId} {
           allow get: if isOwner(userId);
           allow list: if isOwner(userId);
-          allow create: if isOwner(userId) && hasValidMissedDoseDataOnCreate(medicationId);
+          allow create: if isOwner(userId) && hasValidMissedDoseDataOnCreate(userId, medicationId);
           allow update: if isExistingOwner(userId) && isMissedDoseDataImmutable();
           allow delete: if isExistingOwner(userId);
         }
       }
     }
+
+    // This rule enables the collectionGroup query in the home page to find all missedDoses for a user.
+    match /{path=**}/missedDoses/{missedDoseId} {
+        allow list: if isSignedIn() && request.query.get('where')[0][2] == request.auth.uid;
+    }
   }
 }
-    
