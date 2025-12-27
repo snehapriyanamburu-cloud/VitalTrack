@@ -1,11 +1,10 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { onAuthStateChanged, User, signOut as firebaseSignOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
+import { User, signOut as firebaseSignOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
-import { setDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useAuth as useFirebaseAuth } from '@/firebase';
 
 interface AuthContextType {
   user: User | null;
@@ -19,31 +18,31 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const { user, isUserLoading } = useUser();
+  const auth = useFirebaseAuth();
+  const firestore = useFirestore();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setUser(user);
+    const fetchProfile = async () => {
       if (user) {
-        // Fetch user profile from Firestore
-        const profileDoc = await getDoc(doc(db, 'users', user.uid));
+        const profileDoc = await getDoc(doc(firestore, 'users', user.uid));
         if (profileDoc.exists()) {
           setProfile({ id: profileDoc.id, ...profileDoc.data() } as UserProfile);
         } else {
-          // If the profile doesn't exist yet (e.g., right after sign-up),
-          // this will be handled by the signUp function.
           setProfile(null);
         }
       } else {
         setProfile(null);
       }
       setLoading(false);
-    });
+    };
 
-    return () => unsubscribe();
-  }, []);
+    if (!isUserLoading) {
+      fetchProfile();
+    }
+  }, [user, isUserLoading, firestore]);
 
   const signIn = (email: string, pass: string) => {
     return signInWithEmailAndPassword(auth, email, pass);
@@ -51,20 +50,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signUp = async (email: string, pass: string, profileData: Omit<UserProfile, 'id'>) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
-    const user = userCredential.user;
+    const newUser = userCredential.user;
     
     const fullProfile: UserProfile = {
-      id: user.uid,
+      id: newUser.uid,
       username: profileData.username,
       phoneNumber: profileData.phoneNumber,
       caretakerName: profileData.caretakerName,
       caretakerPhoneNumber: profileData.caretakerPhoneNumber,
     };
 
-    // Use setDoc and await it to ensure profile is created before proceeding.
-    await setDoc(doc(db, 'users', user.uid), fullProfile);
+    await setDoc(doc(firestore, 'users', newUser.uid), fullProfile);
     
-    // Set the profile in the state immediately after creation.
     setProfile(fullProfile);
     
     return userCredential;
