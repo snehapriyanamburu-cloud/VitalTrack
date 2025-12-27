@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { onAuthStateChanged, User, signOut as firebaseSignOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { setDocumentNonBlocking } from '@/firebase';
 
@@ -32,6 +32,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (profileDoc.exists()) {
           setProfile({ id: profileDoc.id, ...profileDoc.data() } as UserProfile);
         } else {
+          // If the profile doesn't exist yet (e.g., right after sign-up),
+          // this will be handled by the signUp function.
           setProfile(null);
         }
       } else {
@@ -53,13 +55,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     
     const fullProfile: UserProfile = {
       id: user.uid,
-      ...profileData
+      username: profileData.username,
+      phoneNumber: profileData.phoneNumber,
+      caretakerName: profileData.caretakerName,
+      caretakerPhoneNumber: profileData.caretakerPhoneNumber,
     };
 
-    // Create user profile in Firestore using non-blocking write
-    setDocumentNonBlocking(doc(db, 'users', user.uid), fullProfile, {});
+    // Use setDoc and await it to ensure profile is created before proceeding.
+    await setDoc(doc(db, 'users', user.uid), fullProfile);
     
+    // Set the profile in the state immediately after creation.
     setProfile(fullProfile);
+    
     return userCredential;
   };
 
