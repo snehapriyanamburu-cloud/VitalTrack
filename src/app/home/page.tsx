@@ -6,13 +6,13 @@ import MedicationCard from '@/components/app/medication-card';
 import { Medication } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo, useState, useEffect, useCallback } from 'react';
-import { collection, query, collectionGroup, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, onSnapshot } from 'firebase/firestore';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { Loader2 } from 'lucide-react';
 import FullScreenNotification from '@/components/app/full-screen-notification';
 import { useAlarms } from '@/hooks/use-alarms';
 import { useToast } from '@/hooks/use-toast';
-import { isToday, parse, format, startOfDay } from 'date-fns';
+import { isToday, parse, startOfDay } from 'date-fns';
 
 export type MedicationStatus = 'pending' | 'taken' | 'missed';
 
@@ -39,35 +39,32 @@ export default function HomePage() {
 
   const { data: medications, isLoading: loadingMedications } = useCollection<Medication>(medicationsQuery);
 
-  const missedDosesQuery = useMemoFirebase(() => {
-    if (!user) return null;
-    return query(
-        collectionGroup(firestore, 'missedDoses'),
-        where('userId', '==', user.uid)
-    );
-  }, [firestore, user]);
-
   useEffect(() => {
-    if (!missedDosesQuery) return;
-    const unsubscribe = onSnapshot(missedDosesQuery, (snapshot) => {
-        const today = new Date();
-        snapshot.docs.forEach(doc => {
-            const missedDose = doc.data();
-            const missedDate = missedDose.missedDateTime.toDate();
-            if (isToday(missedDate)) {
-                setMedicationStatuses(prev => {
-                    const newStatuses = new Map(prev);
-                    // Only set to missed if not already taken
-                    if (newStatuses.get(missedDose.medicationId) !== 'taken') {
-                        newStatuses.set(missedDose.medicationId, 'missed');
+    if (!medications || !user) return;
+    const unsubscribers = medications.map(med => {
+        const missedDosesRef = collection(firestore, 'users', user.uid, 'medications', med.id, 'missedDoses');
+        return onSnapshot(missedDosesRef, (snapshot) => {
+            const today = new Date();
+            snapshot.docs.forEach(doc => {
+                const missedDose = doc.data();
+                if (missedDose.missedDateTime) {
+                    const missedDate = missedDose.missedDateTime.toDate();
+                    if (isToday(missedDate)) {
+                        setMedicationStatuses(prev => {
+                            const newStatuses = new Map(prev);
+                            if (newStatuses.get(missedDose.medicationId) !== 'taken') {
+                                newStatuses.set(missedDose.medicationId, 'missed');
+                            }
+                            return newStatuses;
+                        });
                     }
-                    return newStatuses;
-                });
-            }
+                }
+            });
         });
     });
-    return () => unsubscribe();
-  }, [missedDosesQuery]);
+
+    return () => unsubscribers.forEach(unsub => unsub());
+  }, [medications, user, firestore]);
 
 
   const { activeAlarm, dismissAlarm } = useAlarms(medications || []);
@@ -77,8 +74,27 @@ export default function HomePage() {
 
     const now = new Date();
     const currentTime = now.getHours() * 60 + now.getMinutes();
+    
+    const getStatusOrder = (status: MedicationStatus) => {
+        switch (status) {
+            case 'pending': return 1;
+            case 'missed': return 2;
+            case 'taken': return 3;
+            default: return 4;
+        }
+    }
 
     return [...medications].sort((a, b) => {
+      const statusA = medicationStatuses.get(a.id) || 'pending';
+      const statusB = medicationStatuses.get(b.id) || 'pending';
+
+      const statusOrderA = getStatusOrder(statusA);
+      const statusOrderB = getStatusOrder(statusB);
+
+      if (statusOrderA !== statusOrderB) {
+        return statusOrderA - statusOrderB;
+      }
+
       const timeA = parse(a.alarmTime, 'HH:mm', new Date());
       const timeB = parse(b.alarmTime, 'HH:mm', new Date());
 
@@ -90,7 +106,7 @@ export default function HomePage() {
 
       return diffA - diffB;
     });
-  }, [medications]);
+  }, [medications, medicationStatuses]);
 
   const handleToggleTaken = useCallback((med: Medication) => {
     if (!user) return;
