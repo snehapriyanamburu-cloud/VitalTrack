@@ -1,0 +1,105 @@
+'use client';
+
+import { useState, FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/hooks/use-auth';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ArrowLeft, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+
+export default function CreateProfilePage() {
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [caretakerName, setCaretakerName] = useState('');
+  const [caretakerPhoneNumber, setCaretakerPhoneNumber] = useState('');
+  const [loading, setLoading] = useState(false);
+  
+  const { signUp } = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    if (password.length < 6) {
+        toast({
+            title: "Password too short",
+            description: "Password should be at least 6 characters.",
+            variant: "destructive",
+        });
+        setLoading(false);
+        return;
+    }
+    
+    try {
+      await signUp(email, password, { username, phoneNumber, caretakerName, caretakerPhoneNumber });
+      router.push('/home');
+    } catch (error: any) {
+      console.error(error);
+      toast({
+        title: "Sign up failed",
+        description: error.message || "Could not create your account. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col p-4">
+       <div className="mb-4">
+        <Button variant="ghost" size="icon" asChild>
+          <Link href="/">
+            <ArrowLeft />
+          </Link>
+        </Button>
+      </div>
+      <div className="flex-grow overflow-y-auto">
+        <Card className="w-full border-0 shadow-none">
+          <CardHeader>
+            <CardTitle className="text-2xl font-bold font-headline">Create Your Profile</CardTitle>
+            <CardDescription>This information will be used to manage your medication reminders.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="username">Your Name (Patient)</Label>
+                <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Your Email</Label>
+                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="phoneNumber">Your Phone Number</Label>
+                <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} required />
+              </div>
+               <div className="space-y-2">
+                <Label htmlFor="caretakerName">Caretaker&apos;s Name</Label>
+                <Input id="caretakerName" value={caretakerName} onChange={(e) => setCaretakerName(e.target.value)} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="caretakerPhoneNumber">Caretaker&apos;s Phone Number</Label>
+                <Input id="caretakerPhoneNumber" type="tel" value={caretakerPhoneNumber} onChange={(e) => setCaretakerPhoneNumber(e.target.value)} required />
+              </div>
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Create Profile & Login'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

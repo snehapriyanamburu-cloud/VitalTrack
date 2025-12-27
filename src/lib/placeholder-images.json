@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "med1",
+      "description": "Round white pill",
+      "imageUrl": "https://images.unsplash.com/photo-1611077544218-c93992b06e92?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8d2hpdGUlMjBwaWxsfGVufDB8fHx8MTc2Njg1MDM3MXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "white pill"
+    },
+    {
+      "id": "med2",
+      "description": "Oval yellow pill",
+      "imageUrl": "https://images.unsplash.com/photo-1619506147256-1bfa6f76145c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8eWVsbG93JTIwcGlsbHxlbnwwfHx8fDE3NjY4NTAzNzF8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "yellow pill"
+    },
+    {
+      "id": "med3",
+      "description": "Blue capsule",
+      "imageUrl": "https://images.unsplash.com/photo-1676364423907-8d8ccd4e486f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxibHVlJTIwY2Fwc3VsZXxlbnwwfHx8fDE3NjY4NTAzNzF8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "blue capsule"
+    },
+    {
+      "id": "med4",
+      "description": "Red and white capsule",
+      "imageUrl": "https://images.unsplash.com/photo-1645439164177-611f9f1ae931?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxyZWQlMjBjYXBzdWxlfGVufDB8fHx8MTc2Njg1MDM3MXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "red capsule"
+    },
+    {
+      "id": "med5",
+      "description": "Inhaler device",
+      "imageUrl": "https://images.unsplash.com/photo-1695820632965-cd6bf3684684?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8aW5oYWxlcnxlbnwwfHx8fDE3NjY4NTAzNzF8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "inhaler"
+    },
+    {
+      "id": "med6",
+      "description": "Syringe with liquid",
+      "imageUrl": "https://images.unsplash.com/photo-1647853042468-a152e59ab9b2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxzeXJpbmdlfGVufDB8fHx8MTc2Njg1MDM3MXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "syringe"
+    }
+  ]
 }
