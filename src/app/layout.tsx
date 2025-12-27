@@ -3,6 +3,7 @@ import './globals.css';
 import { AuthProvider } from '@/hooks/use-auth';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
+import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
   title: 'PillPal',
@@ -26,10 +27,12 @@ export default function RootLayout({
       </head>
       <body className={cn('font-body antialiased')}>
         <main className="relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-y-auto border-x bg-background shadow-lg">
-          <AuthProvider>
-            {children}
-            <Toaster />
-          </AuthProvider>
+          <FirebaseClientProvider>
+            <AuthProvider>
+              {children}
+              <Toaster />
+            </AuthProvider>
+          </FirebaseClientProvider>
         </main>
       </body>
     </html>
