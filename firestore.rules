@@ -172,8 +172,7 @@ service cloud.firestore {
      *            This prevents a user from listing all missed doses in the entire database.
      */
     match /{path=**}/missedDoses/{missedDoseId} {
-      allow list: if isSignedIn() 
-                  && request.auth.uid == request.resource.data.userId;
+      allow list: if isSignedIn() && request.auth.uid == resource.data.userId;
     }
   }
 }
