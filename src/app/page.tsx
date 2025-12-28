@@ -60,11 +60,13 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex h-full flex-col items-center justify-center bg-background p-4">
+    <div className="flex h-full flex-col items-center justify-center bg-pattern p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center items-center">
-           <Heart className="w-16 h-16 text-destructive animate-heartbeat" fill="currentColor" />
-          <CardTitle className="text-3xl font-bold text-primary font-headline mt-2">VitalTrack</CardTitle>
+           <div className="flex items-center justify-center gap-3">
+              <Heart className="w-10 h-10 text-destructive animate-heartbeat" fill="currentColor" />
+              <CardTitle className="text-4xl font-bold text-primary font-headline">VitalTrack</CardTitle>
+            </div>
           <CardDescription>Because every dose matters.</CardDescription>
         </CardHeader>
         <CardContent>

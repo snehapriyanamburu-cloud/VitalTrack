@@ -45,7 +45,7 @@ export default function PasswordLockScreen({ onUnlock }: PasswordLockScreenProps
   };
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center bg-background p-4">
+    <div className="flex h-full w-full flex-col items-center justify-center bg-pattern p-4">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center text-center mb-8">
             <div className="flex items-center justify-center gap-3">
