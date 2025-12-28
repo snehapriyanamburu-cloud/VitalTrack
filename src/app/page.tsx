@@ -60,7 +60,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex h-full flex-col items-center justify-center bg-pattern p-4">
+    <div className="flex h-full flex-col items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center items-center">
            <div className="flex items-center justify-center gap-3">

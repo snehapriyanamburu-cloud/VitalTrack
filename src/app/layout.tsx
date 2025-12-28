@@ -25,7 +25,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className={cn('font-body antialiased')}>
+      <body className={cn('font-body antialiased bg-pattern')}>
         <main className="relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-y-auto border-x bg-background shadow-lg">
           <FirebaseClientProvider>
             <AuthProvider>
