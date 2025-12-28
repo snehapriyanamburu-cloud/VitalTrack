@@ -46,7 +46,7 @@ export default function PasswordLockScreen({ onUnlock }: PasswordLockScreenProps
   };
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center p-4 overflow-hidden">
+    <div className="relative flex h-full w-full flex-col items-center justify-center p-4">
       <PillIcon className="absolute -top-4 -left-8 transform rotate-45" />
       <PillIcon className="absolute -bottom-4 -right-8 transform rotate-45" />
       
