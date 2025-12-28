@@ -7,9 +7,11 @@ import { Sheet, SheetTrigger } from '../ui/sheet';
 import ProfileSheet from './profile-sheet';
 import Link from 'next/link';
 import Image from 'next/image';
+import { format } from 'date-fns';
 
 export default function Header() {
   const { profile } = useAuth();
+  const today = new Date();
 
   return (
     <header className="bg-primary text-primary-foreground p-4 pb-12 rounded-b-3xl shadow-md relative overflow-hidden">
@@ -45,6 +47,10 @@ export default function Header() {
               <p className="text-lg">Hello</p>
               <h1 className="text-2xl font-bold font-headline">{profile?.username || 'User'}</h1>
             </div>
+        </div>
+         <div className="text-right">
+            <p className="font-semibold text-lg">{format(today, 'MMMM')}</p>
+            <p className="text-4xl font-bold font-headline">{format(today, 'd')}</p>
         </div>
       </div>
 

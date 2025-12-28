@@ -19,36 +19,6 @@ import Image from 'next/image';
 
 export type MedicationStatus = 'pending' | 'taken' | 'missed';
 
-const DaySelector = ({ selectedDate, onDateChange }: { selectedDate: Date, onDateChange: (date: Date) => void }) => {
-    const today = new Date();
-    const week = eachDayOfInterval({
-        start: startOfWeek(today, { weekStartsOn: 1 }), // Monday
-        end: endOfWeek(today, { weekStartsOn: 1 }),
-    });
-
-    return (
-        <Card className="shadow-md">
-            <div className="p-4">
-                <div className="flex justify-between items-center">
-                    {week.map((day) => (
-                        <div
-                            key={day.toString()}
-                            onClick={() => onDateChange(day)}
-                            className={cn(
-                                "flex flex-col items-center justify-center w-10 h-14 rounded-lg cursor-pointer transition-colors",
-                                isSameDay(day, selectedDate) && "bg-primary text-primary-foreground"
-                            )}
-                        >
-                            <span className="text-xs font-medium">{format(day, 'E')}</span>
-                            <span className="font-bold text-lg">{format(day, 'd')}</span>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </Card>
-    );
-};
-
 
 export default function HomePage() {
   const { user } = useAuth();
@@ -191,7 +161,6 @@ export default function HomePage() {
     <AppLayout>
       <Header />
       <div className="p-4 space-y-4 -mt-8">
-        <DaySelector selectedDate={selectedDate} onDateChange={setSelectedDate} />
         <h2 className="text-xl font-bold font-headline pt-4">Today&apos;s Medications</h2>
         {loadingMedications ? (
           <div className="flex justify-center mt-8">
@@ -210,7 +179,7 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="text-center text-gray-500 mt-8 py-8 border-2 border-dashed rounded-lg bg-background/50">
-            <p className="font-semibold">No medications scheduled.</p>
+            <p className="font-semibold">No medications scheduled for today.</p>
             <p className="text-sm">Tap on &apos;Add Med&apos; to add a new medication.</p>
           </div>
         )}
