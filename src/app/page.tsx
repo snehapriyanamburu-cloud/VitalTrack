@@ -60,7 +60,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex h-full flex-col items-center justify-center bg-gray-50 p-4">
+    <div className="flex h-full flex-col items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center items-center">
            <Heart className="w-16 h-16 text-destructive animate-heartbeat" fill="currentColor" />
