@@ -47,8 +47,8 @@ export default function PasswordLockScreen({ onUnlock }: PasswordLockScreenProps
 
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center p-4">
-      <PillIcon className="absolute top-4 left-4 transform -rotate-45" />
-      <PillIcon className="absolute bottom-4 right-4 transform -rotate-45" />
+      <PillIcon className="absolute top-8 left-8 transform -rotate-45 animate-pill-rotate" />
+      <PillIcon className="absolute bottom-8 right-8 transform rotate-[135deg] animate-pill-rotate-reverse" />
       
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center text-center mb-8">

@@ -86,11 +86,26 @@ export default {
             filter: 'drop-shadow(0 0 8px hsl(var(--destructive) / 0.7))'
           },
         },
+        'pill-rotate': {
+          '0%, 100%': { transform: 'rotate(-45deg)' },
+          '50%': { transform: 'rotate(-55deg)' },
+        },
+        'pill-rotate-reverse': {
+            '0%, 100%': { transform: 'rotate(135deg)' },
+            '50%': { transform: 'rotate(145deg)' },
+        },
+        'glow': {
+            '0%, 100%': { filter: 'drop-shadow(0 0 5px hsl(var(--primary) / 0.4))' },
+            '50%': { filter: 'drop-shadow(0 0 12px hsl(var(--primary) / 0.6))' },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "heartbeat": "heartbeat 1.5s ease-in-out infinite",
+        'pill-rotate': 'pill-rotate 3s ease-in-out infinite',
+        'pill-rotate-reverse': 'pill-rotate-reverse 3s ease-in-out infinite',
+        'glow': 'glow 2.5s ease-in-out infinite',
       },
     },
   },
