@@ -22,7 +22,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const auth = useFirebaseAuth();
   const firestore = useFirestore();
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  
+  const loading = isUserLoading || (user && !profile);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -31,18 +32,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (profileDoc.exists()) {
           setProfile({ id: profileDoc.id, ...profileDoc.data() } as UserProfile);
         } else {
-          setProfile(null);
+          setProfile(null); // Explicitly set to null if no profile
         }
       } else {
         setProfile(null);
       }
-      setLoading(false);
     };
 
-    if (!isUserLoading) {
-      fetchProfile();
-    }
-  }, [user, isUserLoading, firestore]);
+    fetchProfile();
+  }, [user, firestore]);
 
   const signIn = (email: string, pass: string) => {
     return signInWithEmailAndPassword(auth, email, pass);
