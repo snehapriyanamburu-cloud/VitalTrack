@@ -49,7 +49,7 @@ export default function PasswordLockScreen({ onUnlock }: PasswordLockScreenProps
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center text-center mb-8">
             <div className="flex items-center justify-center gap-3">
-              <Heart className="w-10 h-10 text-destructive animate-pulse" fill="currentColor" />
+              <Heart className="w-10 h-10 text-destructive animate-heartbeat" fill="currentColor" />
               <h1 className="text-4xl font-bold text-primary font-headline">VitalTrack</h1>
             </div>
             <p className="text-muted-foreground mt-2">Because every dose matters.</p>

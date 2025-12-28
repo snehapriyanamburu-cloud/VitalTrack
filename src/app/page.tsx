@@ -63,7 +63,7 @@ export default function LoginPage() {
     <div className="flex h-full flex-col items-center justify-center bg-gray-50 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center items-center">
-           <Heart className="w-16 h-16 text-destructive animate-pulse" fill="currentColor" />
+           <Heart className="w-16 h-16 text-destructive animate-heartbeat" fill="currentColor" />
           <CardTitle className="text-3xl font-bold text-primary font-headline mt-2">VitalTrack</CardTitle>
           <CardDescription>Because every dose matters.</CardDescription>
         </CardHeader>
