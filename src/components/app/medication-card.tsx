@@ -4,31 +4,20 @@ import type { Medication } from '@/lib/types';
 import Image from 'next/image';
 import { Card, CardContent } from '../ui/card';
 import Link from 'next/link';
-import { Clock, Check, X } from 'lucide-react';
 import { format, parse } from 'date-fns';
 import { cn } from '@/lib/utils';
-import type { MedicationStatus } from '@/app/home/page';
+import { Button } from '../ui/button';
+import { Check } from 'lucide-react';
+
 
 interface MedicationCardProps {
   medication: Medication;
-  status: MedicationStatus;
+  isNext?: boolean;
   onToggleTaken: () => void;
 }
 
-const statusIcons = {
-  taken: <Check className="h-5 w-5 text-white" />,
-  missed: <X className="h-5 w-5 text-white" />,
-  pending: null,
-};
 
-const statusColors = {
-  taken: 'bg-green-500 border-green-600',
-  missed: 'bg-destructive border-red-700',
-  pending: 'bg-gray-200 border-gray-300',
-};
-
-
-export default function MedicationCard({ medication, status, onToggleTaken }: MedicationCardProps) {
+export default function MedicationCard({ medication, isNext, onToggleTaken }: MedicationCardProps) {
   const formatTime = (time: string) => {
     try {
       // Assuming time is "HH:mm"
@@ -39,61 +28,38 @@ export default function MedicationCard({ medication, status, onToggleTaken }: Me
     }
   };
   
-  const handleCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    // If the click is on the status button, don't navigate
-    if ((e.target as HTMLElement).closest('[data-element="status-button"]')) {
-      e.preventDefault();
-      onToggleTaken();
-    }
-  };
-
   return (
-    <div onClick={handleCardClick} className="cursor-pointer">
       <Card className={cn(
-          "transition-all shadow-sm hover:shadow-md",
-          status === 'taken' && "bg-gray-100 opacity-70"
+          "transition-all shadow-sm hover:shadow-md w-full",
+          isNext && "transform scale-105 shadow-xl bg-white",
+          !isNext && "bg-card"
         )}>
           <CardContent className="p-3 flex items-center gap-4">
-            <Link href={`/medication/${medication.id}`} passHref>
-                <Image
-                src={medication.imageUrl}
-                alt={medication.name}
-                width={64}
-                height={64}
-                className="rounded-lg object-cover"
-                data-ai-hint={medication.imageHint}
-                />
-            </Link>
-
-            <Link href={`/medication/${medication.id}`} passHref className="flex-grow">
-                <div >
-                    <h3 className={cn("font-bold text-lg", status === 'taken' && "line-through text-gray-500")}>{medication.name}</h3>
-                    <div className="flex items-center gap-2 text-sm text-gray-600 mt-1">
-                        <Clock className="h-4 w-4" />
-                        <span>{formatTime(medication.alarmTime)}</span>
-                    </div>
+             <Link href={`/medication/${medication.id}`} passHref>
+                <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center">
+                    <Image
+                    src={medication.imageUrl}
+                    alt={medication.name}
+                    width={56}
+                    height={56}
+                    className="rounded-lg object-contain"
+                    data-ai-hint={medication.imageHint}
+                    />
                 </div>
             </Link>
 
-            <div className="text-right flex items-center gap-4">
-                 <p className="text-sm text-gray-500 hidden sm:block">{medication.schedule}</p>
-                 <button
-                    data-element="status-button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleTaken();
-                    }}
-                    className={cn(
-                        'flex h-8 w-8 items-center justify-center rounded-md border-2 transition-all',
-                        statusColors[status]
-                    )}
-                    >
-                    {statusIcons[status]}
-                </button>
+            <Link href={`/medication/${medication.id}`} passHref className="flex-grow">
+                <div>
+                    <h3 className={cn("font-bold text-lg", !isNext && "text-card-foreground")}>{medication.name}</h3>
+                    <p className="text-sm text-gray-500">{medication.pillsPerDose} Capsule</p>
+                </div>
+            </Link>
+
+            <div className="text-right">
+                 <p className={cn("font-bold text-lg", isNext ? "text-primary" : "text-card-foreground")}>{formatTime(medication.alarmTime)}</p>
             </div>
 
           </CardContent>
         </Card>
-    </div>
   );
 }

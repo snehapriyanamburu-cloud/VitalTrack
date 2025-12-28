@@ -1,7 +1,7 @@
 'use client';
 
 import AppLayout from '@/components/app/app-layout';
-import Header from '@/components/app/header';
+import Header from '@/components/app/home-header';
 import MedicationCard from '@/components/app/medication-card';
 import { Medication } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
@@ -12,9 +12,43 @@ import { Loader2 } from 'lucide-react';
 import FullScreenNotification from '@/components/app/full-screen-notification';
 import { useAlarms } from '@/hooks/use-alarms';
 import { useToast } from '@/hooks/use-toast';
-import { isToday, parse, startOfDay } from 'date-fns';
+import { isToday, parse, startOfDay, eachDayOfInterval, startOfWeek, endOfWeek, format, isSameDay } from 'date-fns';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import Image from 'next/image';
 
 export type MedicationStatus = 'pending' | 'taken' | 'missed';
+
+const DaySelector = ({ selectedDate, onDateChange }: { selectedDate: Date, onDateChange: (date: Date) => void }) => {
+    const today = new Date();
+    const week = eachDayOfInterval({
+        start: startOfWeek(today, { weekStartsOn: 1 }), // Monday
+        end: endOfWeek(today, { weekStartsOn: 1 }),
+    });
+
+    return (
+        <Card className="shadow-md">
+            <div className="p-4">
+                <div className="flex justify-between items-center">
+                    {week.map((day) => (
+                        <div
+                            key={day.toString()}
+                            onClick={() => onDateChange(day)}
+                            className={cn(
+                                "flex flex-col items-center justify-center w-10 h-14 rounded-lg cursor-pointer transition-colors",
+                                isSameDay(day, selectedDate) && "bg-primary text-primary-foreground"
+                            )}
+                        >
+                            <span className="text-xs font-medium">{format(day, 'E')}</span>
+                            <span className="font-bold text-lg">{format(day, 'd')}</span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </Card>
+    );
+};
+
 
 export default function HomePage() {
   const { user } = useAuth();
@@ -23,6 +57,7 @@ export default function HomePage() {
   
   const [medicationStatuses, setMedicationStatuses] = useState<Map<string, MedicationStatus>>(new Map());
   const [lastStatusResetDate, setLastStatusResetDate] = useState<Date | null>(null);
+  const [selectedDate, setSelectedDate] = useState(new Date());
 
   useEffect(() => {
     const today = startOfDay(new Date());
@@ -83,7 +118,9 @@ export default function HomePage() {
         }
     }
 
-    return [...medications].sort((a, b) => {
+    const filteredForDay = medications.filter(med => isSameDay(selectedDate, new Date())); // For now, only show today's meds
+
+    return [...filteredForDay].sort((a, b) => {
       const statusA = medicationStatuses.get(a.id) || 'pending';
       const statusB = medicationStatuses.get(b.id) || 'pending';
 
@@ -105,7 +142,7 @@ export default function HomePage() {
 
       return diffA - diffB;
     });
-  }, [medications, medicationStatuses]);
+  }, [medications, medicationStatuses, selectedDate]);
 
   const handleToggleTaken = useCallback((med: Medication) => {
     if (!user) return;
@@ -153,26 +190,27 @@ export default function HomePage() {
   return (
     <AppLayout>
       <Header />
-      <div className="p-4 space-y-4">
-        <h2 className="text-xl font-bold font-headline">Today&apos;s Medications</h2>
+      <div className="p-4 space-y-4 -mt-16">
+        <DaySelector selectedDate={selectedDate} onDateChange={setSelectedDate} />
+        <h2 className="text-xl font-bold font-headline pt-4">Today&apos;s Medications</h2>
         {loadingMedications ? (
           <div className="flex justify-center mt-8">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         ) : sortedMedications && sortedMedications.length > 0 ? (
           <div className="grid grid-cols-1 gap-4">
-            {sortedMedications.map((med) => (
+            {sortedMedications.map((med, index) => (
               <MedicationCard 
                 key={med.id} 
                 medication={med} 
-                status={medicationStatuses.get(med.id) || 'pending'}
+                isNext={index === 0 && (medicationStatuses.get(med.id) || 'pending') === 'pending'}
                 onToggleTaken={() => handleToggleTaken(med)}
               />
             ))}
           </div>
         ) : (
-          <div className="text-center text-gray-500 mt-8 py-8 border-2 border-dashed rounded-lg">
-            <p className="font-semibold">No medications scheduled for today.</p>
+          <div className="text-center text-gray-500 mt-8 py-8 border-2 border-dashed rounded-lg bg-background/50">
+            <p className="font-semibold">No medications scheduled.</p>
             <p className="text-sm">Tap on &apos;Add Med&apos; to add a new medication.</p>
           </div>
         )}
