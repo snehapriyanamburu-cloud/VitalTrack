@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, Heart } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { PillIcon } from './pill-icon';
 
 interface PasswordLockScreenProps {
   onUnlock: () => void;
@@ -45,7 +46,10 @@ export default function PasswordLockScreen({ onUnlock }: PasswordLockScreenProps
   };
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center p-4">
+    <div className="relative flex h-full w-full flex-col items-center justify-center p-4 overflow-hidden">
+      <PillIcon className="absolute -top-4 -left-8 transform rotate-45 opacity-50" />
+      <PillIcon className="absolute -bottom-4 -right-8 transform rotate-45 opacity-50" />
+      
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center text-center mb-8">
             <div className="flex items-center justify-center gap-3">
