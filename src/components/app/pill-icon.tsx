@@ -6,7 +6,7 @@ export function PillIcon({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'w-16 h-8 rounded-full flex overflow-hidden shadow-md -z-10',
+        'w-16 h-8 rounded-full flex overflow-hidden shadow-md',
         className
       )}
     >
