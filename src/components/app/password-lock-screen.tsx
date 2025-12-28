@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, ShieldCheck } from 'lucide-react';
+import { Loader2, Heart } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface PasswordLockScreenProps {
@@ -48,10 +48,10 @@ export default function PasswordLockScreen({ onUnlock }: PasswordLockScreenProps
   return (
     <div className="flex h-full flex-col items-center justify-center bg-gray-50 p-4">
       <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <ShieldCheck className="mx-auto h-12 w-12 text-primary" />
-          <CardTitle className="text-2xl font-bold text-primary font-headline mt-2">App Locked</CardTitle>
-          <CardDescription>Enter your password to continue.</CardDescription>
+        <CardHeader className="text-center items-center">
+            <Heart className="w-16 h-16 text-primary animate-pulse" fill="currentColor" />
+            <CardTitle className="text-3xl font-bold text-primary font-headline mt-2">PillPal</CardTitle>
+          <CardDescription className="pt-4">Enter your password to unlock the app.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleVerify} className="space-y-4">
