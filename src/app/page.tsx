@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/use-auth';
-import { Fingerprint, Loader2 } from 'lucide-react';
+import { Fingerprint, Loader2, Heart } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, FormEvent, useEffect } from 'react';
@@ -62,9 +62,10 @@ export default function LoginPage() {
   return (
     <div className="flex h-full flex-col items-center justify-center bg-gray-50 p-4">
       <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <CardTitle className="text-3xl font-bold text-primary font-headline">PillPal</CardTitle>
-          <CardDescription>Your medication companion</CardDescription>
+        <CardHeader className="text-center items-center">
+           <Heart className="w-16 h-16 text-primary animate-pulse" fill="currentColor" />
+          <CardTitle className="text-3xl font-bold text-primary font-headline mt-2">PillPal</CardTitle>
+          <CardDescription>Cherish your moments, we&apos;ll handle the reminders.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4">
