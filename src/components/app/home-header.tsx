@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@/hooks/use-auth';
-import { Bell, User } from 'lucide-react';
+import { User } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Sheet, SheetTrigger } from '../ui/sheet';
 import ProfileSheet from './profile-sheet';
@@ -12,7 +12,7 @@ export default function Header() {
   const { profile } = useAuth();
 
   return (
-    <header className="bg-primary text-primary-foreground p-4 pb-20 rounded-b-3xl shadow-md relative overflow-hidden">
+    <header className="bg-primary text-primary-foreground p-4 pb-12 rounded-b-3xl shadow-md relative overflow-hidden">
       
       {/* Decorative elements from image */}
       <div className="absolute -right-16 -top-10 opacity-20">
@@ -46,18 +46,6 @@ export default function Header() {
               <h1 className="text-2xl font-bold font-headline">{profile?.username || 'User'}</h1>
             </div>
         </div>
-        <Button size="icon" variant="ghost" className="rounded-full h-12 w-12 bg-white/20 hover:bg-white/30" asChild>
-            <Link href="/alerts">
-                <Bell className="h-6 w-6 text-primary-foreground" />
-            </Link>
-        </Button>
-      </div>
-
-      <div className="mt-6 relative z-10">
-        <h2 className="text-3xl font-bold">CREATE <br/>NEW SCHEDULE</h2>
-        <Button className="mt-4 bg-white text-primary hover:bg-white/90 rounded-full font-bold px-6" asChild>
-            <Link href="/add-medication">Start</Link>
-        </Button>
       </div>
 
     </header>

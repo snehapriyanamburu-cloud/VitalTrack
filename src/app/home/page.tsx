@@ -190,7 +190,7 @@ export default function HomePage() {
   return (
     <AppLayout>
       <Header />
-      <div className="p-4 space-y-4 -mt-16">
+      <div className="p-4 space-y-4 -mt-8">
         <DaySelector selectedDate={selectedDate} onDateChange={setSelectedDate} />
         <h2 className="text-xl font-bold font-headline pt-4">Today&apos;s Medications</h2>
         {loadingMedications ? (
