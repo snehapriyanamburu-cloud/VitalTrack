@@ -65,7 +65,7 @@ export default function LoginPage() {
         <CardHeader className="text-center items-center">
            <Heart className="w-16 h-16 text-destructive animate-pulse" fill="currentColor" />
           <CardTitle className="text-3xl font-bold text-primary font-headline mt-2">VitalTrack</CardTitle>
-          <CardDescription>Cherish your moments.</CardDescription>
+          <CardDescription>Because every dose matters.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4">
