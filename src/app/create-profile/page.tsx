@@ -56,7 +56,7 @@ export default function CreateProfilePage() {
     <div className="flex h-full flex-col p-4">
        <div className="mb-4">
         <Button variant="ghost" size="icon" asChild>
-          <Link href="/">
+          <Link href="/get-started">
             <ArrowLeft />
           </Link>
         </Button>

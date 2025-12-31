@@ -13,7 +13,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loading && !user) {
-      router.replace('/');
+      router.replace('/get-started');
     }
   }, [user, loading, router]);
 

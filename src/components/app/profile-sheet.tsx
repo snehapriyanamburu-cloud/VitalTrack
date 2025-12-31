@@ -22,7 +22,7 @@ export default function ProfileSheet() {
 
   const handleLogout = async () => {
     await signOut();
-    router.push('/');
+    router.push('/get-started');
   };
 
   return (
