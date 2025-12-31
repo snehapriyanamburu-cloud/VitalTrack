@@ -12,10 +12,7 @@ import { Loader2 } from 'lucide-react';
 import FullScreenNotification from '@/components/app/full-screen-notification';
 import { useAlarms } from '@/hooks/use-alarms';
 import { useToast } from '@/hooks/use-toast';
-import { isToday, parse, startOfDay, eachDayOfInterval, startOfWeek, endOfWeek, format, isSameDay } from 'date-fns';
-import { Card } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
-import Image from 'next/image';
+import { isToday, parse, startOfDay, isSameDay } from 'date-fns';
 
 export type MedicationStatus = 'pending' | 'taken' | 'missed';
 
@@ -174,6 +171,7 @@ export default function HomePage() {
                 medication={med} 
                 isNext={index === 0 && (medicationStatuses.get(med.id) || 'pending') === 'pending'}
                 onToggleTaken={() => handleToggleTaken(med)}
+                status={medicationStatuses.get(med.id) || 'pending'}
               />
             ))}
           </div>
