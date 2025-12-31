@@ -14,11 +14,11 @@ export default function GetStartedPage() {
       
       <Card className="w-full max-w-sm text-center border-0 shadow-none bg-transparent">
         <CardHeader className="items-center">
-           <div className="flex items-center justify-center gap-3">
-              <Heart className="w-12 h-12 text-destructive animate-heartbeat" fill="currentColor" />
+           <div className="flex flex-col items-center justify-center gap-2">
               <CardTitle className="text-5xl font-bold text-primary font-headline">VitalTrack</CardTitle>
+              <Heart className="w-12 h-12 text-destructive animate-heartbeat" fill="currentColor" />
             </div>
-          <CardDescription className="text-lg mt-2">Because every dose matters.</CardDescription>
+          <CardDescription className="text-lg mt-4">Because every dose matters.</CardDescription>
         </CardHeader>
         <CardContent className="my-8">
             <p className="text-muted-foreground">
