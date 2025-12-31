@@ -1,8 +1,11 @@
+'use client';
+
 import type { Timestamp } from 'firebase/firestore';
 
 export interface UserProfile {
   id: string;
   username: string;
+  photoURL?: string;
   phoneNumber: string;
   caretakerName: string;
   caretakerPhoneNumber: string;

@@ -60,6 +60,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const fullProfile: UserProfile = {
       id: newUser.uid,
       username: profileData.username,
+      photoURL: profileData.photoURL,
       phoneNumber: profileData.phoneNumber,
       caretakerName: profileData.caretakerName,
       caretakerPhoneNumber: profileData.caretakerPhoneNumber,

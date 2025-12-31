@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import ImageUpload from '@/components/app/image-upload';
 
 export default function CreateProfilePage() {
   const [username, setUsername] = useState('');
@@ -18,11 +20,16 @@ export default function CreateProfilePage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [caretakerName, setCaretakerName] = useState('');
   const [caretakerPhoneNumber, setCaretakerPhoneNumber] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   
   const { signUp } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+
+  const handleImageChange = (file: File | null) => {
+    setImageFile(file);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -38,7 +45,16 @@ export default function CreateProfilePage() {
     }
     
     try {
-      await signUp(email, password, { username, phoneNumber, caretakerName, caretakerPhoneNumber });
+      let photoURL: string | undefined = undefined;
+      if (imageFile) {
+        const storage = getStorage();
+        // Use a more specific path for profile pictures
+        const storageRef = ref(storage, `profile-pictures/${Date.now()}_${imageFile.name}`);
+        const snapshot = await uploadBytes(storageRef, imageFile);
+        photoURL = await getDownloadURL(snapshot.ref);
+      }
+
+      await signUp(email, password, { username, phoneNumber, caretakerName, caretakerPhoneNumber, photoURL });
       router.push('/home');
     } catch (error: any) {
       console.error(error);
@@ -69,6 +85,7 @@ export default function CreateProfilePage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
+              <ImageUpload onImageChange={handleImageChange} initialPreview={null} />
               <div className="space-y-2">
                 <Label htmlFor="username">Your Name (Patient)</Label>
                 <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required />

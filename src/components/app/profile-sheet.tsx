@@ -13,8 +13,9 @@ import { useRouter } from 'next/navigation';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
 import { Separator } from '../ui/separator';
-import { LogOut, User, Phone, Shield } from 'lucide-react';
+import { LogOut, User, Phone, Shield, Camera } from 'lucide-react';
 import { ScrollArea } from '../ui/scroll-area';
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 
 export default function ProfileSheet() {
   const { profile, signOut } = useAuth();
@@ -27,12 +28,18 @@ export default function ProfileSheet() {
 
   return (
     <SheetContent className="flex flex-col">
-      <SheetHeader>
-        <SheetTitle className="font-headline text-2xl">Profile</SheetTitle>
+      <SheetHeader className="items-center text-center">
+        <Avatar className="w-24 h-24">
+            <AvatarImage src={profile?.photoURL} />
+            <AvatarFallback>
+                <Camera className="w-10 h-10 text-gray-400" />
+            </AvatarFallback>
+        </Avatar>
+        <SheetTitle className="font-headline text-2xl pt-2">{profile?.username}</SheetTitle>
         <SheetDescription>Your personal and caretaker information.</SheetDescription>
       </SheetHeader>
-      <ScrollArea className="flex-grow">
-        <div className="py-6 space-y-6 pr-6">
+      <ScrollArea className="flex-grow pr-6">
+        <div className="py-6 space-y-6">
             <div className="space-y-4">
                 <h4 className="font-semibold flex items-center gap-2"><User className="w-5 h-5 text-primary" /> Patient Details</h4>
                 <div className="grid gap-2">

@@ -14,6 +14,10 @@
           "type": "string",
           "description": "The user's display name or patient name."
         },
+        "photoURL": {
+          "type": "string",
+          "description": "URL of the user's profile photo."
+        },
         "phoneNumber": {
           "type": "string",
           "description": "The user's phone number."
