@@ -12,6 +12,16 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import ImageUpload from '@/components/app/image-upload';
+import Image from 'next/image';
+import { cn } from '@/lib/utils';
+
+const presetAvatars = [
+  'https://picsum.photos/seed/avatar1/200/200',
+  'https://picsum.photos/seed/avatar2/200/200',
+  'https://picsum.photos/seed/avatar3/200/200',
+  'https://picsum.photos/seed/avatar4/200/200',
+  'https://picsum.photos/seed/avatar5/200/200',
+];
 
 export default function CreateProfilePage() {
   const [username, setUsername] = useState('');
@@ -21,6 +31,8 @@ export default function CreateProfilePage() {
   const [caretakerName, setCaretakerName] = useState('');
   const [caretakerPhoneNumber, setCaretakerPhoneNumber] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [selectedAvatarUrl, setSelectedAvatarUrl] = useState<string | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   
   const { signUp } = useAuth();
@@ -29,7 +41,17 @@ export default function CreateProfilePage() {
 
   const handleImageChange = (file: File | null) => {
     setImageFile(file);
+    if (file) {
+      setImagePreview(URL.createObjectURL(file));
+      setSelectedAvatarUrl(null); // Deselect preset avatar if file is uploaded
+    }
   };
+
+  const handleAvatarSelect = (url: string) => {
+    setSelectedAvatarUrl(url);
+    setImagePreview(url);
+    setImageFile(null); // Deselect file if preset avatar is chosen
+  }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -45,10 +67,10 @@ export default function CreateProfilePage() {
     }
     
     try {
-      let photoURL: string | undefined = undefined;
+      let photoURL: string | undefined = selectedAvatarUrl || undefined;
+
       if (imageFile) {
         const storage = getStorage();
-        // Use a more specific path for profile pictures
         const storageRef = ref(storage, `profile-pictures/${Date.now()}_${imageFile.name}`);
         const snapshot = await uploadBytes(storageRef, imageFile);
         photoURL = await getDownloadURL(snapshot.ref);
@@ -85,7 +107,27 @@ export default function CreateProfilePage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <ImageUpload onImageChange={handleImageChange} initialPreview={null} />
+              <ImageUpload onImageChange={handleImageChange} initialPreview={imagePreview} />
+              
+              <div className="space-y-2">
+                <Label className="text-center block">Or choose an avatar</Label>
+                <div className="flex justify-center gap-2">
+                  {presetAvatars.map((url) => (
+                    <button
+                      type="button"
+                      key={url}
+                      onClick={() => handleAvatarSelect(url)}
+                      className={cn(
+                        'rounded-full overflow-hidden w-14 h-14 border-2 transition-all',
+                        selectedAvatarUrl === url ? 'border-primary ring-2 ring-primary' : 'border-transparent'
+                      )}
+                    >
+                      <Image src={url} alt="Avatar" width={56} height={56} className="object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <Label htmlFor="username">Your Name (Patient)</Label>
                 <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
