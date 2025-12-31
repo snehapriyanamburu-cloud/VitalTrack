@@ -98,6 +98,11 @@ export default {
             '0%, 100%': { filter: 'drop-shadow(0 0 8px hsl(var(--primary) / 0.6))' },
             '50%': { filter: 'drop-shadow(0 0 16px hsl(var(--primary) / 0.8))' },
         },
+        'draw-line': {
+            '0%': { 'stroke-dasharray': '0, 200', 'stroke-dashoffset': '0' },
+            '50%': { 'stroke-dasharray': '200, 200', 'stroke-dashoffset': '0' },
+            '100%': { 'stroke-dasharray': '200, 200', 'stroke-dashoffset': '-200' },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -106,6 +111,7 @@ export default {
         'pill-rotate': 'pill-rotate 3s ease-in-out infinite',
         'pill-rotate-reverse': 'pill-rotate-reverse 3s ease-in-out infinite',
         'glow': 'glow 2.5s ease-in-out infinite',
+        'draw-line': 'draw-line 2s ease-in-out infinite alternate',
       },
     },
   },

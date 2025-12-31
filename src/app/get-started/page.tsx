@@ -18,6 +18,20 @@ export default function GetStartedPage() {
               <Heart className="w-12 h-12 text-destructive animate-heartbeat" fill="currentColor" />
               <CardTitle className="text-5xl font-bold text-primary font-headline">VitalTrack</CardTitle>
             </div>
+            <svg 
+                viewBox="0 0 100 20" 
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-48 h-8 text-destructive opacity-80 mt-2"
+            >
+                <path 
+                    d="M 0 10 L 20 10 L 25 5 L 35 15 L 45 2 L 55 18 L 60 10 L 100 10" 
+                    fill="none" 
+                    stroke="currentColor" 
+                    strokeWidth="2" 
+                    strokeLinecap="round"
+                    className="animate-draw-line"
+                />
+            </svg>
           <CardDescription className="text-lg mt-4">Because every dose matters.</CardDescription>
         </CardHeader>
         <CardContent className="my-8">
