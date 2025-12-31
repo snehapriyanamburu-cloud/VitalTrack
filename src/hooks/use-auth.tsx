@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, signOut as firebaseSignOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { useUser, useFirestore, useAuth as useFirebaseAuth } from '@/firebase';
 
@@ -15,6 +15,7 @@ interface AuthContextType {
   signIn: (email: string, pass: string) => Promise<any>;
   signUp: (email: string, pass: string, profileData: Omit<UserProfile, 'id'>) => Promise<any>;
   signOut: () => Promise<void>;
+  updateUserProfile: (data: Partial<UserProfile>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -77,7 +78,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return firebaseSignOut(auth);
   };
 
-  const value = { user, profile, loading, signIn, signUp, signOut, appLocked, setAppLocked };
+  const updateUserProfile = async (data: Partial<UserProfile>) => {
+    if (!user) throw new Error("User not authenticated");
+    const userDocRef = doc(firestore, 'users', user.uid);
+    await updateDoc(userDocRef, data);
+    setProfile(prev => prev ? { ...prev, ...data } : null);
+  }
+
+  const value = { user, profile, loading, signIn, signUp, signOut, appLocked, setAppLocked, updateUserProfile };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
