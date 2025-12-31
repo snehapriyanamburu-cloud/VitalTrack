@@ -6,7 +6,7 @@ import { Button } from '../ui/button';
 import { Sheet, SheetTrigger } from '../ui/sheet';
 import ProfileSheet from './profile-sheet';
 import Link from 'next/link';
-import Image from 'next/image';
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { format } from 'date-fns';
 import { PillIcon } from './pill-icon';
 
@@ -26,8 +26,13 @@ export default function Header() {
         <div className="flex items-center gap-3">
             <Sheet>
               <SheetTrigger asChild>
-                <Button size="icon" variant="ghost" className="rounded-full h-12 w-12 bg-white/20 hover:bg-white/30">
-                  <User className="h-6 w-6 text-primary-foreground" />
+                <Button size="icon" variant="ghost" className="rounded-full h-12 w-12 bg-transparent hover:bg-white/10 p-0">
+                  <Avatar className="h-12 w-12 border-2 border-white/50">
+                    <AvatarImage src={profile?.photoURL} />
+                    <AvatarFallback className="bg-primary/50">
+                      <User className="h-6 w-6 text-primary-foreground" />
+                    </AvatarFallback>
+                  </Avatar>
                 </Button>
               </SheetTrigger>
               <ProfileSheet />
