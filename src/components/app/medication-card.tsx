@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { format, parse } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
-import { Check, X } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { MedicationStatus } from '@/app/home/page';
 
 interface MedicationCardProps {
@@ -27,18 +27,15 @@ export default function MedicationCard({ medication, isNext, onToggleTaken, stat
       return 'Invalid time';
     }
   };
-
-  const statusStyles = {
-    taken: 'bg-green-100 border-green-300 text-green-700',
-    missed: 'bg-red-100 border-red-300 text-red-700',
-    pending: 'bg-gray-100 border-gray-300 text-gray-500',
-  }
   
+  const isTaken = status === 'taken';
+
   return (
       <Card className={cn(
           "transition-all shadow-sm hover:shadow-md w-full",
           isNext && "transform scale-105 shadow-xl bg-white",
-          !isNext && "bg-card"
+          !isNext && "bg-card",
+          status === 'missed' && 'bg-red-100/50 border-red-200'
         )}>
           <CardContent className="p-3 flex items-center gap-4">
              <Link href={`/medication/${medication.id}`} passHref>
@@ -66,13 +63,8 @@ export default function MedicationCard({ medication, isNext, onToggleTaken, stat
                     <p className={cn("font-bold text-lg", isNext ? "text-primary" : "text-card-foreground")}>{formatTime(medication.alarmTime)}</p>
                 </div>
 
-                <div className={cn("w-10 h-10 rounded-lg border-2 flex items-center justify-center", statusStyles[status])}>
-                    {status === 'taken' && <Check className="w-6 h-6" />}
-                    {status === 'missed' && <X className="w-6 h-6" />}
-                </div>
-
-                <Button onClick={onToggleTaken} size="icon" variant={status === 'taken' ? 'default' : 'outline'} className="w-12 h-12">
-                    <Check className="w-6 h-6" />
+                <Button onClick={onToggleTaken} size="icon" variant={isTaken ? 'default' : 'outline'} className="w-12 h-12">
+                   {isTaken && <Check className="w-6 h-6" />}
                 </Button>
             </div>
 
