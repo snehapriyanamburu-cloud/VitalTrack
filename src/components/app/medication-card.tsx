@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { format, parse } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import type { MedicationStatus } from '@/app/home/page';
 
 interface MedicationCardProps {
@@ -64,7 +64,8 @@ export default function MedicationCard({ medication, isNext, onToggleTaken, stat
                 </div>
 
                 <Button onClick={onToggleTaken} size="icon" variant={isTaken ? 'default' : 'outline'} className="w-12 h-12">
-                   {isTaken && <Check className="w-6 h-6" />}
+                   {status === 'taken' && <Check className="w-6 h-6" />}
+                   {status === 'missed' && <X className="w-6 h-6 text-destructive" />}
                 </Button>
             </div>
 

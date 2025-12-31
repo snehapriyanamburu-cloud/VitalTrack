@@ -42,7 +42,7 @@ export default function HomePage() {
   const { data: medications, isLoading: loadingMedications } = useCollection<Medication>(medicationsQuery);
 
   useEffect(() => {
-    if (!medications || !user) return;
+    if (!medications || !user || !firestore) return;
     const unsubscribers = medications.map(med => {
         const missedDosesRef = collection(firestore, 'users', user.uid, 'medications', med.id, 'missedDoses');
         return onSnapshot(missedDosesRef, (snapshot) => {
@@ -53,8 +53,8 @@ export default function HomePage() {
                     if (isToday(missedDate)) {
                         setMedicationStatuses(prev => {
                             const newStatuses = new Map(prev);
-                            if (newStatuses.get(missedDose.medicationId) !== 'taken') {
-                                newStatuses.set(missedDose.medicationId, 'missed');
+                            if (newStatuses.get(med.id) !== 'taken') {
+                                newStatuses.set(med.id, 'missed');
                             }
                             return newStatuses;
                         });

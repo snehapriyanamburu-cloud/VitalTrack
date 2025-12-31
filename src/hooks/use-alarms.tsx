@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Medication } from '@/lib/types';
-import { format, parse, isSameDay } from 'date-fns';
+import { format } from 'date-fns';
 import { useAuth } from './use-auth';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { useToast } from './use-toast';
+import { useFirestore } from '@/firebase';
 
 const MISSED_DOSE_TIMEOUT = 5 * 60 * 1000; // 5 minutes
 
@@ -14,12 +14,13 @@ export function useAlarms(medications: Medication[]) {
   const [activeAlarm, setActiveAlarm] = useState<Medication | null>(null);
   const [checkedAlarms, setCheckedAlarms] = useState<Set<string>>(new Set());
   const { user } = useAuth();
+  const firestore = useFirestore();
   const { toast } = useToast();
 
   const handleMissedDose = useCallback(async (med: Medication) => {
-     if (!user) return;
+     if (!user || !firestore) return;
      try {
-        await addDoc(collection(db, 'users', user.uid, 'medications', med.id, 'missedDoses'), {
+        await addDoc(collection(firestore, 'users', user.uid, 'medications', med.id, 'missedDoses'), {
             medicationId: med.id,
             missedDateTime: Timestamp.now(),
             userId: user.uid, // Denormalize userId for collectionGroup queries
@@ -39,7 +40,7 @@ export function useAlarms(medications: Medication[]) {
      } finally {
         setActiveAlarm(null);
      }
-  }, [user, toast]);
+  }, [user, firestore, toast]);
 
   useEffect(() => {
     const interval = setInterval(() => {
