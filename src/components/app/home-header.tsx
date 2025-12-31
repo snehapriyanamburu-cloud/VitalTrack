@@ -8,6 +8,7 @@ import ProfileSheet from './profile-sheet';
 import Link from 'next/link';
 import Image from 'next/image';
 import { format } from 'date-fns';
+import { PillIcon } from './pill-icon';
 
 export default function Header() {
   const { profile } = useAuth();
@@ -16,24 +17,12 @@ export default function Header() {
   return (
     <header className="bg-primary text-primary-foreground p-4 pb-12 rounded-b-3xl shadow-md relative overflow-hidden">
       
-      {/* Decorative elements from image */}
-      <div className="absolute -right-16 -top-10 opacity-20">
-        <Image src="https://picsum.photos/seed/bottle/400/400" alt="deco" width={250} height={250} className="rounded-full" />
-      </div>
-       <div className="absolute -right-4 top-24 opacity-80 animate-pulse">
-        <div className="w-16 h-8 rounded-full flex overflow-hidden shadow-lg transform -rotate-45 bg-white/20">
-            <div className="w-1/2 bg-white/50"></div>
-            <div className="w-1/2 bg-transparent"></div>
-        </div>
-      </div>
-       <div className="absolute left-4 top-32 opacity-80 animate-pulse">
-        <div className="w-12 h-6 rounded-full flex overflow-hidden shadow-lg transform rotate-45 bg-white/20">
-            <div className="w-1/2 bg-white/50"></div>
-            <div className="w-1/2 bg-transparent"></div>
-        </div>
-      </div>
+      {/* Decorative elements */}
+      <PillIcon className="absolute -right-8 -top-8 w-24 h-12 transform rotate-45 opacity-20" />
+      <PillIcon className="absolute left-4 top-32 w-16 h-8 transform rotate-45 opacity-50" />
+      <PillIcon className="absolute right-8 top-24 w-12 h-6 transform -rotate-45 opacity-70" />
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between relative z-10">
         <div className="flex items-center gap-3">
             <Sheet>
               <SheetTrigger asChild>

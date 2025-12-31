@@ -95,8 +95,8 @@ export default {
             '50%': { transform: 'rotate(145deg)' },
         },
         'glow': {
-            '0%, 100%': { filter: 'drop-shadow(0 0 5px hsl(var(--primary) / 0.4))' },
-            '50%': { filter: 'drop-shadow(0 0 12px hsl(var(--primary) / 0.6))' },
+            '0%, 100%': { filter: 'drop-shadow(0 0 8px hsl(var(--primary) / 0.6))' },
+            '50%': { filter: 'drop-shadow(0 0 16px hsl(var(--primary) / 0.8))' },
         },
       },
       animation: {
