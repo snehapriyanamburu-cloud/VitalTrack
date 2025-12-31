@@ -10,8 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAuth } from '@/hooks/use-auth';
 import { Medication } from '@/lib/types';
 import { collection, doc } from 'firebase/firestore';
-import { db, storage } from '@/lib/firebase';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { useFirestore } from '@/firebase';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
@@ -20,7 +20,7 @@ import ImageUpload from './image-upload';
 import { recognizeMedication } from '@/ai/flows/automatic-medication-recognition';
 import SmartSchedule from './smart-schedule';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking, updateDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { v4 as uuidv4 } from 'uuid';
 
 const medicationSchema = z.object({
@@ -47,6 +47,7 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(medication?.imageUrl || PlaceHolderImages[0].imageUrl);
   const [imageHint, setImageHint] = useState<string>(medication?.imageHint || PlaceHolderImages[0].imageHint);
+  const firestore = useFirestore();
 
   const { control, handleSubmit, register, formState: { errors }, setValue } = useForm<MedicationFormData>({
     resolver: zodResolver(medicationSchema),
@@ -90,55 +91,48 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     }
   }
 
-  const onSubmit = (data: MedicationFormData) => {
+  const onSubmit = async (data: MedicationFormData) => {
     if (!user) return;
     setLoading(true);
 
-    const saveMedication = async () => {
-      try {
-        let imageUrl = medication?.imageUrl || PlaceHolderImages[0].imageUrl;
-        let newImageHint = medication?.imageHint || PlaceHolderImages[0].imageHint;
+    try {
+      let imageUrl = medication?.imageUrl || PlaceHolderImages[0].imageUrl;
+      let newImageHint = medication?.imageHint || PlaceHolderImages[0].imageHint;
+      const storage = getStorage();
 
-        if (imageFile) {
-          const storageRef = ref(storage, `medication-images/${user.uid}/${Date.now()}_${imageFile.name}`);
-          const snapshot = await uploadBytes(storageRef, imageFile);
-          imageUrl = await getDownloadURL(snapshot.ref);
-          newImageHint = "custom image";
-        } else if (!medication) {
-          // If it is a new medication and no image file is provided
-          const randomImage = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)];
-          imageUrl = randomImage.imageUrl;
-          newImageHint = randomImage.imageHint;
-        }
-        
-
-        if (medication) {
-          const medData = {
-            ...data,
-            userId: user.uid,
-            imageUrl: imageUrl,
-            imageHint: newImageHint,
-          };
-          updateDocumentNonBlocking(doc(db, 'users', user.uid, 'medications', medication.id), medData);
-          toast({ title: 'Success', description: 'Medication updated successfully.' });
-        } else {
-           const medData: Omit<Medication, 'id'> = {
-            ...data,
-            userId: user.uid,
-            imageUrl: imageUrl,
-            imageHint: newImageHint,
-          };
-          addDocumentNonBlocking(collection(db, 'users', user.uid, 'medications'), medData);
-          toast({ title: 'Success', description: 'Medication added successfully.' });
-        }
-      } catch (error) {
-        console.error(error);
-        toast({ title: 'Error', description: 'Failed to save medication.', variant: 'destructive' });
+      if (imageFile) {
+        const storageRef = ref(storage, `medication-images/${user.uid}/${Date.now()}_${imageFile.name}`);
+        const snapshot = await uploadBytes(storageRef, imageFile);
+        imageUrl = await getDownloadURL(snapshot.ref);
+        newImageHint = "custom image";
+      } else if (!medication) {
+        const randomImage = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)];
+        imageUrl = randomImage.imageUrl;
+        newImageHint = randomImage.imageHint;
       }
+      
+      const medData = {
+        ...data,
+        userId: user.uid,
+        imageUrl: imageUrl,
+        imageHint: newImageHint,
+      };
+
+      if (medication) {
+        updateDocumentNonBlocking(doc(firestore, 'users', user.uid, 'medications', medication.id), medData);
+        toast({ title: 'Success', description: 'Medication updated successfully.' });
+      } else {
+        addDocumentNonBlocking(collection(firestore, 'users', user.uid, 'medications'), medData);
+        toast({ title: 'Success', description: 'Medication added successfully.' });
+      }
+      
+      router.push('/home');
+
+    } catch (error) {
+      console.error(error);
+      toast({ title: 'Error', description: 'Failed to save medication.', variant: 'destructive' });
+      setLoading(false);
     }
-    
-    saveMedication();
-    router.push('/home');
   };
 
   return (
@@ -225,5 +219,3 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     </form>
   );
 }
-
-    
