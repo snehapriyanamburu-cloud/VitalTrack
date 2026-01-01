@@ -123,6 +123,10 @@ export default function HomePage() {
       if (statusOrderA !== statusOrderB) {
         return statusOrderA - statusOrderB;
       }
+      
+      if (!a.alarmTime || !b.alarmTime) {
+        return 0;
+      }
 
       const timeA = parse(a.alarmTime, 'HH:mm', new Date());
       const timeB = parse(b.alarmTime, 'HH:mm', new Date());
