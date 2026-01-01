@@ -61,12 +61,13 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   });
   
   const handleImageChange = (file: File | null, previewUrl?: string) => {
+    setImageFile(file);
     if (file) {
-      setImageFile(file);
+      // For custom file uploads
       const newPreview = URL.createObjectURL(file);
       setImagePreview(newPreview);
     } else if (previewUrl) {
-      setImageFile(null);
+      // For placeholder selections
       setImagePreview(previewUrl);
     }
   };
@@ -103,8 +104,8 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     const { id: toastId, update } = toast({ title: 'Saving Medication...', description: 'Your medication is being saved.' });
 
     const saveMedication = async () => {
-      let imageUrl = medication?.imageUrl;
-      let imageHint = medication?.imageHint;
+      let imageUrl: string | undefined = imagePreview; // Start with the current preview
+      let imageHint: string | undefined = medication?.imageHint;
 
       if (imageFile) {
         try {
