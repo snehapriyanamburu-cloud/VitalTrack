@@ -16,23 +16,40 @@ import { isToday, parse, startOfDay, isSameDay } from 'date-fns';
 
 export type MedicationStatus = 'pending' | 'taken' | 'missed';
 
+const getInitialStatuses = (): Map<string, MedicationStatus> => {
+  if (typeof window === 'undefined') {
+    return new Map();
+  }
+  const saved = window.localStorage.getItem('medicationStatuses');
+  const savedDate = window.localStorage.getItem('medicationStatusesDate');
+  if (saved && savedDate && isToday(new Date(savedDate))) {
+    return new Map(JSON.parse(saved));
+  }
+  return new Map();
+};
 
 export default function HomePage() {
   const { user } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
   
-  const [medicationStatuses, setMedicationStatuses] = useState<Map<string, MedicationStatus>>(new Map());
-  const [lastStatusResetDate, setLastStatusResetDate] = useState<Date | null>(null);
+  const [medicationStatuses, setMedicationStatuses] = useState<Map<string, MedicationStatus>>(getInitialStatuses);
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   useEffect(() => {
-    const today = startOfDay(new Date());
-    if (!lastStatusResetDate || !isToday(lastStatusResetDate)) {
+    const today = startOfDay(new Date()).toISOString();
+    const savedDate = window.localStorage.getItem('medicationStatusesDate');
+    if (!savedDate || savedDate !== today) {
+      window.localStorage.setItem('medicationStatuses', JSON.stringify([]));
+      window.localStorage.setItem('medicationStatusesDate', today);
       setMedicationStatuses(new Map());
-      setLastStatusResetDate(today);
     }
-  }, [lastStatusResetDate]);
+  }, []);
+
+  const updateStatuses = (newStatuses: Map<string, MedicationStatus>) => {
+    setMedicationStatuses(newStatuses);
+    window.localStorage.setItem('medicationStatuses', JSON.stringify(Array.from(newStatuses.entries())));
+  };
   
   const medicationsQuery = useMemoFirebase(() => {
     if (!user) return null;
@@ -120,11 +137,7 @@ export default function HomePage() {
     if (currentStatus === 'pending') {
         const newStatus = 'taken';
         
-        setMedicationStatuses(prev => {
-            const newStatuses = new Map(prev);
-            newStatuses.set(med.id, newStatus);
-            return newStatuses;
-        });
+        updateStatuses(new Map(medicationStatuses).set(med.id, newStatus));
 
         toast({
             title: 'Dose Marked as Taken',
@@ -138,17 +151,13 @@ export default function HomePage() {
   }, [user, toast, activeAlarm, dismissAlarm, medicationStatuses]);
   
   const handleTakeFromNotification = useCallback((med: Medication) => {
-    setMedicationStatuses(prev => {
-        const newStatuses = new Map(prev);
-        newStatuses.set(med.id, 'taken');
-        return newStatuses;
-    });
+    updateStatuses(new Map(medicationStatuses).set(med.id, 'taken'));
     toast({
         title: 'Dose Marked as Taken',
         description: `${med.name} has been recorded.`,
     });
     dismissAlarm();
-  }, [toast, dismissAlarm]);
+  }, [toast, dismissAlarm, medicationStatuses]);
 
 
   return (
