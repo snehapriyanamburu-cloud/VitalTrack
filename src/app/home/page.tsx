@@ -147,7 +147,7 @@ export default function HomePage() {
         });
 
         if (activeAlarm?.id === med.id) {
-            dismissAlarm();
+            dismissAlarm(false); // Don't mark as missed
         }
     }
   }, [user, firestore, toast, activeAlarm, dismissAlarm, medicationStatuses, updateStatuses]);
@@ -177,7 +177,7 @@ export default function HomePage() {
         title: 'Dose Marked as Taken',
         description: `${med.name} has been recorded.`,
     });
-    dismissAlarm();
+    dismissAlarm(false); // Don't mark as missed
   }, [user, firestore, toast, dismissAlarm, medicationStatuses, updateStatuses]);
 
 
@@ -213,7 +213,7 @@ export default function HomePage() {
         <FullScreenNotification 
           medication={activeAlarm}
           onTake={handleTakeFromNotification}
-          onDismiss={dismissAlarm}
+          onDismiss={() => dismissAlarm(true)} // Mark as missed on dismiss
         />
       )}
     </AppLayout>

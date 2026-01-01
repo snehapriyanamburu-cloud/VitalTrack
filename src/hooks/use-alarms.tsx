@@ -92,7 +92,7 @@ export function useAlarms(medications: Medication[], onDoseMissed: (medication: 
     };
   }, [medications, activeAlarm, activeTimers, handleMissedDose]);
 
-  const dismissAlarm = () => {
+  const dismissAlarm = useCallback((markAsMissed: boolean) => {
     if (activeAlarm) {
         const now = new Date();
         const alarmId = `${activeAlarm.id}-${format(now, 'yyyy-MM-dd')}`;
@@ -106,9 +106,14 @@ export function useAlarms(medications: Medication[], onDoseMissed: (medication: 
                 return newTimers;
             });
         }
+
+        if (markAsMissed) {
+            handleMissedDose(activeAlarm);
+        } else {
+            setActiveAlarm(null);
+        }
     }
-    setActiveAlarm(null);
-  };
+  }, [activeAlarm, activeTimers, handleMissedDose]);
 
   return { activeAlarm, dismissAlarm };
 }
