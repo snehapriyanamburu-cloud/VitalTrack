@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, Controller } from 'react-hook-form';
@@ -98,8 +99,8 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     const { id: toastId, update } = toast({ title: 'Saving Medication...', description: 'Your medication is being saved.' });
 
     const saveMedication = async () => {
-      let imageUrl = medication?.imageUrl || PlaceHolderImages[0].imageUrl;
-      let newImageHint = medication?.imageHint || PlaceHolderImages[0].imageHint;
+      let imageUrl = medication?.imageUrl;
+      let imageHint = medication?.imageHint;
 
       if (imageFile) {
         try {
@@ -107,7 +108,7 @@ export function MedicationForm({ medication }: MedicationFormProps) {
           const storageRef = ref(storage, `medication-images/${user.uid}/${Date.now()}_${imageFile.name}`);
           const snapshot = await uploadBytes(storageRef, imageFile);
           imageUrl = await getDownloadURL(snapshot.ref);
-          newImageHint = "custom image";
+          imageHint = "custom image";
         } catch (error) {
           console.error("Image upload failed", error);
           update({ id: toastId, title: 'Error', description: 'Failed to upload image.', variant: 'destructive' });
@@ -115,20 +116,23 @@ export function MedicationForm({ medication }: MedicationFormProps) {
           router.back(); // stay on page on error
           return;
         }
-      } else if (!medication && !imagePreview) { // No existing med and no new image
+      } else if (imagePreview) {
+        // A placeholder image was selected, or it's an existing medication
+        const selectedPlaceholder = PlaceHolderImages.find(p => p.imageUrl === imagePreview);
+        imageUrl = imagePreview;
+        imageHint = selectedPlaceholder ? selectedPlaceholder.imageHint : (medication?.imageHint || "custom image");
+      } else {
+        // No image selected for a new medication, assign a random one
         const randomImage = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)];
         imageUrl = randomImage.imageUrl;
-        newImageHint = randomImage.imageHint;
-      } else if (imagePreview) { // Use existing preview if no new file
-        imageUrl = imagePreview;
-        newImageHint = medication?.imageHint || 'custom image';
+        imageHint = randomImage.imageHint;
       }
 
       const medData = {
         ...data,
         userId: user.uid,
         imageUrl: imageUrl,
-        imageHint: newImageHint,
+        imageHint: imageHint,
       };
 
       if (medication) {
