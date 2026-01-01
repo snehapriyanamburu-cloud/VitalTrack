@@ -6,7 +6,7 @@ import { Camera } from 'lucide-react';
 import { Input } from '../ui/input';
 
 interface ImageUploadProps {
-  onImageChange: (file: File | null) => void;
+  onImageChange: (file: File | null, previewUrl?: string) => void;
   initialPreview: string | null;
 }
 
@@ -16,8 +16,9 @@ export default function ImageUpload({ onImageChange, initialPreview }: ImageUplo
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setPreview(URL.createObjectURL(file));
-      onImageChange(file);
+      const newPreview = URL.createObjectURL(file);
+      setPreview(newPreview);
+      onImageChange(file, newPreview);
     }
   };
 

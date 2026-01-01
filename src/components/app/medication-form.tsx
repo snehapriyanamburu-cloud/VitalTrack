@@ -60,10 +60,13 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     },
   });
   
-  const handleImageChange = (file: File | null) => {
+  const handleImageChange = (file: File | null, previewUrl?: string) => {
     if (file) {
       setImageFile(file);
       setImagePreview(URL.createObjectURL(file));
+    } else if (previewUrl) {
+      setImageFile(null);
+      setImagePreview(previewUrl);
     }
   };
 
@@ -118,8 +121,8 @@ export function MedicationForm({ medication }: MedicationFormProps) {
         }
       } else if (imagePreview) {
         // A placeholder image was selected, or it's an existing medication
-        const selectedPlaceholder = PlaceHolderImages.find(p => p.imageUrl === imagePreview);
         imageUrl = imagePreview;
+        const selectedPlaceholder = PlaceHolderImages.find(p => p.imageUrl === imagePreview);
         imageHint = selectedPlaceholder ? selectedPlaceholder.imageHint : (medication?.imageHint || "custom image");
       } else {
         // No image selected for a new medication, assign a random one
