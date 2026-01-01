@@ -63,7 +63,13 @@ export default function MedicationCard({ medication, isNext, onToggleTaken, stat
                     <p className={cn("font-bold text-lg", isNext ? "text-primary" : "text-card-foreground")}>{formatTime(medication.alarmTime)}</p>
                 </div>
 
-                <Button onClick={onToggleTaken} size="icon" variant={isTaken ? 'default' : 'outline'} className="w-12 h-12">
+                <Button 
+                    onClick={onToggleTaken} 
+                    size="icon" 
+                    variant={isTaken ? 'default' : 'outline'} 
+                    className="w-12 h-12"
+                    disabled={isTaken}
+                >
                    {status === 'taken' && <Check className="w-6 h-6" />}
                    {status === 'missed' && <X className="w-6 h-6 text-destructive" />}
                 </Button>

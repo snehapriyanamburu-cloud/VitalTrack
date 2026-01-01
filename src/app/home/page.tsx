@@ -115,28 +115,25 @@ export default function HomePage() {
     if (!user) return;
     
     const currentStatus = medicationStatuses.get(med.id) || 'pending';
-    const newStatus = currentStatus === 'taken' ? 'pending' : 'taken';
     
-    setMedicationStatuses(prev => {
-        const newStatuses = new Map(prev);
-        newStatuses.set(med.id, newStatus);
-        return newStatuses;
-    });
+    // Only allow marking as 'taken' if it's currently 'pending'
+    if (currentStatus === 'pending') {
+        const newStatus = 'taken';
+        
+        setMedicationStatuses(prev => {
+            const newStatuses = new Map(prev);
+            newStatuses.set(med.id, newStatus);
+            return newStatuses;
+        });
 
-    if (newStatus === 'taken') {
         toast({
             title: 'Dose Marked as Taken',
             description: `${med.name} has been recorded.`,
         });
-    } else {
-        toast({
-            title: 'Dose Marked as Pending',
-            description: `${med.name} dose status reset.`,
-        });
-    }
 
-    if (activeAlarm?.id === med.id) {
-        dismissAlarm();
+        if (activeAlarm?.id === med.id) {
+            dismissAlarm();
+        }
     }
   }, [user, toast, activeAlarm, dismissAlarm, medicationStatuses]);
   
