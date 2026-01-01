@@ -6,8 +6,8 @@ import MedicationCard from '@/components/app/medication-card';
 import { Medication } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo, useState, useEffect, useCallback } from 'react';
-import { collection, query, onSnapshot } from 'firebase/firestore';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, onSnapshot, doc } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { Loader2 } from 'lucide-react';
 import FullScreenNotification from '@/components/app/full-screen-notification';
 import { useAlarms } from '@/hooks/use-alarms';
@@ -138,15 +138,21 @@ export default function HomePage() {
   }, [medications, medicationStatuses, selectedDate]);
 
   const handleToggleTaken = useCallback((med: Medication) => {
-    if (!user) return;
+    if (!user || !firestore) return;
     
     const currentStatus = medicationStatuses.get(med.id) || 'pending';
     
-    // Only allow marking as 'taken' if it's currently 'pending'
+    // Only allow marking as 'taken' if it's currently 'pending' and lock it
     if (currentStatus === 'pending') {
         const newStatus = 'taken';
         
         updateStatuses(new Map(medicationStatuses).set(med.id, newStatus));
+
+        // Decrement remaining pills
+        if (med.remainingPills > 0) {
+            const medRef = doc(firestore, 'users', user.uid, 'medications', med.id);
+            updateDocumentNonBlocking(medRef, { remainingPills: med.remainingPills - 1 });
+        }
 
         toast({
             title: 'Dose Marked as Taken',
@@ -157,16 +163,25 @@ export default function HomePage() {
             dismissAlarm();
         }
     }
-  }, [user, toast, activeAlarm, dismissAlarm, medicationStatuses, updateStatuses]);
+  }, [user, firestore, toast, activeAlarm, dismissAlarm, medicationStatuses, updateStatuses]);
   
   const handleTakeFromNotification = useCallback((med: Medication) => {
+     if (!user || !firestore) return;
+
     updateStatuses(new Map(medicationStatuses).set(med.id, 'taken'));
+
+    // Decrement remaining pills
+    if (med.remainingPills > 0) {
+        const medRef = doc(firestore, 'users', user.uid, 'medications', med.id);
+        updateDocumentNonBlocking(medRef, { remainingPills: med.remainingPills - 1 });
+    }
+    
     toast({
         title: 'Dose Marked as Taken',
         description: `${med.name} has been recorded.`,
     });
     dismissAlarm();
-  }, [toast, dismissAlarm, medicationStatuses, updateStatuses]);
+  }, [user, firestore, toast, dismissAlarm, medicationStatuses, updateStatuses]);
 
 
   return (
