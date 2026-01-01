@@ -44,8 +44,7 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   const [loading, setLoading] = useState(false);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(medication?.imageUrl || PlaceHolderImages[0].imageUrl);
-  const [imageHint, setImageHint] = useState<string>(medication?.imageHint || PlaceHolderImages[0].imageHint);
+  const [imagePreview, setImagePreview] = useState<string | null>(medication?.imageUrl || null);
   const firestore = useFirestore();
 
   const { control, handleSubmit, register, formState: { errors }, setValue } = useForm<MedicationFormData>({
@@ -90,55 +89,65 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     }
   }
 
-  const onSubmit = async (data: MedicationFormData) => {
+  const onSubmit = (data: MedicationFormData) => {
     if (!user) return;
     setLoading(true);
-
-    let imageUrl = medication?.imageUrl || PlaceHolderImages[0].imageUrl;
-    let newImageHint = medication?.imageHint || PlaceHolderImages[0].imageHint;
-    const storage = getStorage();
-
-    if (imageFile) {
-      try {
-        const storageRef = ref(storage, `medication-images/${user.uid}/${Date.now()}_${imageFile.name}`);
-        const snapshot = await uploadBytes(storageRef, imageFile);
-        imageUrl = await getDownloadURL(snapshot.ref);
-        newImageHint = "custom image";
-      } catch (error) {
-        console.error("Image upload failed", error);
-        toast({ title: 'Error', description: 'Failed to upload image.', variant: 'destructive' });
-        setLoading(false);
-        return;
-      }
-    } else if (!medication) {
-      const randomImage = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)];
-      imageUrl = randomImage.imageUrl;
-      newImageHint = randomImage.imageHint;
-    }
     
-    const medData = {
-      ...data,
-      userId: user.uid,
-      imageUrl: imageUrl,
-      imageHint: newImageHint,
+    // Immediately navigate and show loading toast
+    router.push('/home');
+    const { id: toastId, update } = toast({ title: 'Saving Medication...', description: 'Your medication is being saved.' });
+
+    const saveMedication = async () => {
+      let imageUrl = medication?.imageUrl || PlaceHolderImages[0].imageUrl;
+      let newImageHint = medication?.imageHint || PlaceHolderImages[0].imageHint;
+
+      if (imageFile) {
+        try {
+          const storage = getStorage();
+          const storageRef = ref(storage, `medication-images/${user.uid}/${Date.now()}_${imageFile.name}`);
+          const snapshot = await uploadBytes(storageRef, imageFile);
+          imageUrl = await getDownloadURL(snapshot.ref);
+          newImageHint = "custom image";
+        } catch (error) {
+          console.error("Image upload failed", error);
+          update({ id: toastId, title: 'Error', description: 'Failed to upload image.', variant: 'destructive' });
+          setLoading(false); // allow re-submission
+          router.back(); // stay on page on error
+          return;
+        }
+      } else if (!medication && !imagePreview) { // No existing med and no new image
+        const randomImage = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)];
+        imageUrl = randomImage.imageUrl;
+        newImageHint = randomImage.imageHint;
+      } else if (imagePreview) { // Use existing preview if no new file
+        imageUrl = imagePreview;
+        newImageHint = medication?.imageHint || 'custom image';
+      }
+
+      const medData = {
+        ...data,
+        userId: user.uid,
+        imageUrl: imageUrl,
+        imageHint: newImageHint,
+      };
+
+      if (medication) {
+        updateDocumentNonBlocking(doc(firestore, 'users', user.uid, 'medications', medication.id), medData);
+      } else {
+        addDocumentNonBlocking(collection(firestore, 'users', user.uid, 'medications'), medData);
+      }
+      
+      update({ id: toastId, title: 'Success', description: `Medication '${data.name}' saved.` });
     };
 
-    if (medication) {
-      updateDocumentNonBlocking(doc(firestore, 'users', user.uid, 'medications', medication.id), medData);
-      toast({ title: 'Success', description: 'Medication updated successfully.' });
-    } else {
-      addDocumentNonBlocking(collection(firestore, 'users', user.uid, 'medications'), medData);
-      toast({ title: 'Success', description: 'Medication added successfully.' });
-    }
-    
-    router.push('/home');
+    saveMedication();
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       <div className="space-y-2">
         <Label>Medication Image</Label>
-        <ImageUpload onImageChange={handleImageChange} initialPreview={imagePreview} />
+        <ImageUpload onImageChange={handleImageChange} initialPreview={imagePreview || PlaceHolderImages[0].imageUrl} />
         {!medication && (
              <Button type="button" variant="outline" className="w-full" onClick={handleRecognizeMedication} disabled={isAiLoading || !imageFile}>
                 {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
