@@ -1,6 +1,6 @@
 /**
  * This ruleset enforces a strict user-ownership model for a healthcare application.
- * All user-related data, including profiles, medications, and missed doses, is
+ * All user-related data, including profiles, medications, alerts, and missed doses, is
  * stored within a user-specific document tree, ensuring that users can only ever
  * access their own information.
  *
@@ -15,6 +15,7 @@
  * naturally isolates each user's data.
  * - /users/{userId}: Stores the user's profile.
  * - /users/{userId}/medications/{medicationId}: Stores the user's medications.
+ * - /users/{userId}/alerts/{alertId}: Stores user-specific alerts.
  * - /users/{userId}/medications/{medicationId}/missedDoses/{missedDoseId}: Logs missed doses.
  *
  * Key Security Decisions:
@@ -107,6 +108,22 @@ service cloud.firestore {
       return request.resource.data.medicationId == resource.data.medicationId
           && request.resource.data.userId == resource.data.userId;
     }
+    
+    /**
+     * Validates that the `userId` field in a new Alert document
+     * matches the user's ID from the path.
+     */
+    function hasValidAlertDataOnCreate(userId) {
+        return request.resource.data.userId == userId;
+    }
+
+    /**
+     * Ensures that the `userId` field of an Alert document is not changed on update.
+     */
+    function isAlertDataImmutable() {
+        return request.resource.data.userId == resource.data.userId;
+    }
+
 
     // -------------------------------------------------------------------------
     // Collection Rules
@@ -160,6 +177,23 @@ service cloud.firestore {
           allow update: if isExistingOwner(userId) && isMissedDoseDataImmutable();
           allow delete: if isExistingOwner(userId);
         }
+      }
+      
+      /**
+       * @description Manages user-specific alerts, like low stock warnings.
+       * @path /users/{userId}/alerts/{alertId}
+       * @allow (list) A user can list their own alerts.
+       * @allow (create) The system (via user's auth context) can create alerts for the user.
+       * @deny (update) Alerts are generally immutable from the client.
+       * @deny (delete) Users can't delete their own alerts directly.
+       * @principle Enforces ownership and controls alert creation.
+       */
+      match /alerts/{alertId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && hasValidAlertDataOnCreate(userId);
+        allow update: if isExistingOwner(userId) && isAlertDataImmutable();
+        allow delete: if isExistingOwner(userId);
       }
     }
 

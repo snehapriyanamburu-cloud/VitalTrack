@@ -10,66 +10,103 @@ import { useFirestore } from '@/firebase';
 
 const MISSED_DOSE_TIMEOUT = 5 * 60 * 1000; // 5 minutes
 
-export function useAlarms(medications: Medication[]) {
+export function useAlarms(medications: Medication[], onDoseMissed: (medication: Medication) => void) {
   const [activeAlarm, setActiveAlarm] = useState<Medication | null>(null);
-  const [checkedAlarms, setCheckedAlarms] = useState<Set<string>>(new Set());
+  const [activeTimers, setActiveTimers] = useState<Map<string, NodeJS.Timeout>>(new Map());
+
   const { user } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
 
   const handleMissedDose = useCallback(async (med: Medication) => {
-     if (!user || !firestore) return;
-     try {
-        await addDoc(collection(firestore, 'users', user.uid, 'medications', med.id, 'missedDoses'), {
+    onDoseMissed(med);
+
+    if (!user || !firestore) return;
+
+    try {
+        const missedDosesRef = collection(firestore, 'users', user.uid, 'medications', med.id, 'missedDoses');
+        await addDoc(missedDosesRef, {
             medicationId: med.id,
             missedDateTime: Timestamp.now(),
-            userId: user.uid, // Denormalize userId for collectionGroup queries
+            userId: user.uid,
         });
+
+        const alertsRef = collection(firestore, 'users', user.uid, 'alerts');
+        await addDoc(alertsRef, {
+            userId: user.uid,
+            medicationId: med.id,
+            type: 'missed_dose',
+            message: `You missed your dose of ${med.name}.`,
+            createdAt: Timestamp.now(),
+            isRead: false
+        });
+
         toast({
             title: "Dose Missed",
             description: `You missed your dose of ${med.name}.`,
             variant: "destructive",
         });
-     } catch (error) {
-        console.error("Error marking dose as missed: ", error);
+    } catch (error) {
+        console.error("Error creating missed dose artifacts: ", error);
         toast({
             title: "Error",
             description: "Could not record missed dose.",
             variant: "destructive",
         });
-     } finally {
+    } finally {
         setActiveAlarm(null);
-     }
-  }, [user, firestore, toast]);
+    }
+  }, [user, firestore, toast, onDoseMissed]);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      if (activeAlarm) return;
+    const alarmCheckInterval = setInterval(() => {
+        if (activeAlarm) return;
 
-      const now = new Date();
-      const currentTime = format(now, 'HH:mm');
+        const now = new Date();
+        const currentTime = format(now, 'HH:mm');
 
-      for (const med of medications) {
-        const alarmId = `${med.id}-${format(now, 'yyyy-MM-dd')}`;
-        
-        if (med.alarmTime === currentTime && !checkedAlarms.has(alarmId)) {
-          setActiveAlarm(med);
-          setCheckedAlarms(prev => new Set(prev).add(alarmId));
-          
-          const timeoutId = setTimeout(() => {
-            handleMissedDose(med);
-          }, MISSED_DOSE_TIMEOUT);
-          
-          // This is tricky in React, we need a way to clear this if dismissed/taken
-          // For now, the activeAlarm check prevents re-triggering.
-        }
-      }
-    }, 1000 * 30); // Check every 30 seconds
+        medications.forEach(med => {
+            const alarmId = `${med.id}-${format(now, 'yyyy-MM-dd')}`;
+            
+            if (med.alarmTime === currentTime && !activeTimers.has(alarmId)) {
+                setActiveAlarm(med);
+                
+                const timeoutId = setTimeout(() => {
+                    handleMissedDose(med);
+                    setActiveTimers(prev => {
+                        const newTimers = new Map(prev);
+                        newTimers.delete(alarmId);
+                        return newTimers;
+                    });
+                }, MISSED_DOSE_TIMEOUT);
 
-    return () => clearInterval(interval);
-  }, [medications, activeAlarm, checkedAlarms, handleMissedDose]);
+                setActiveTimers(prev => new Map(prev).set(alarmId, timeoutId));
+            }
+        });
+    }, 1000 * 10); // Check every 10 seconds for simplicity
+
+    return () => {
+        clearInterval(alarmCheckInterval);
+        // Clear all timers when the component unmounts
+        activeTimers.forEach(timeoutId => clearTimeout(timeoutId));
+    };
+  }, [medications, activeAlarm, activeTimers, handleMissedDose]);
 
   const dismissAlarm = () => {
+    if (activeAlarm) {
+        const now = new Date();
+        const alarmId = `${activeAlarm.id}-${format(now, 'yyyy-MM-dd')}`;
+        const timeoutId = activeTimers.get(alarmId);
+        
+        if (timeoutId) {
+            clearTimeout(timeoutId);
+            setActiveTimers(prev => {
+                const newTimers = new Map(prev);
+                newTimers.delete(alarmId);
+                return newTimers;
+            });
+        }
+    }
     setActiveAlarm(null);
   };
 

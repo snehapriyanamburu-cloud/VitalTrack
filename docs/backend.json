@@ -119,6 +119,45 @@
         "medicationId",
         "missedDateTime"
       ]
+    },
+    "Alert": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Alert",
+      "type": "object",
+      "description": "Represents a notification for the user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the alert."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user this alert belongs to."
+        },
+        "medicationId": {
+          "type": "string",
+          "description": "Optional: The ID of the related medication."
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of alert.",
+          "enum": ["low_stock", "missed_dose", "info"]
+        },
+        "message": {
+          "type": "string",
+          "description": "The content of the alert message."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The timestamp when the alert was created.",
+          "format": "date-time"
+        },
+        "isRead": {
+          "type": "boolean",
+          "description": "Whether the user has read the alert."
+        }
+      },
+      "required": ["id", "userId", "type", "message", "createdAt", "isRead"]
     }
   },
   "auth": {
@@ -188,8 +227,28 @@
             }
           ]
         }
+      },
+      {
+        "path": "/users/{userId}/alerts/{alertId}",
+        "definition": {
+          "entityName": "Alert",
+          "schema": {
+            "$ref": "#/backend/entities/Alert"
+          },
+          "description": "Stores notifications for the user, such as low stock warnings.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase Authentication UID of the user."
+            },
+            {
+              "name": "alertId",
+              "description": "Unique identifier for the alert."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to ensure security, scalability, and ease of debugging, following the principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. It leverages denormalization and structural segregation to achieve these goals.\n\n*   **Authorization Independence:** The structure avoids `get()` calls in security rules by denormalizing authorization data. For example, the `medications` subcollection under each user profile includes a `userId` field, allowing direct access control based on `request.auth.uid` without needing to fetch the parent user document.\n*   **Structural Segregation:** Each collection is designed to contain documents with uniform security requirements. User profiles, medications, and missed doses are stored in separate collections or subcollections, simplifying security rules and preventing unintended access.\n*   **Access Modeling:** Uses path-based ownership (`/users/{userId}/medications/{medicationId}`) for user-owned data, ensuring clear ownership and straightforward security rules.\n*   **QAPs (Rules are not Filters):** The data structure supports secure `list` operations by structuring data in a way that allows security rules to efficiently authorize access without filtering data.\n*   **DBAC (No Custom Claims):** Uses the database as the source of truth for roles.\n\nThis structure enables robust security rules, atomic operations, and efficient data retrieval, making the application more maintainable and secure."
+    "reasoning": "The Firestore data structure is designed to ensure security, scalability, and ease of debugging, following the principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. It leverages denormalization and structural segregation to achieve these goals.\n\n*   **Authorization Independence:** The structure avoids `get()` calls in security rules by denormalizing authorization data. For example, the `medications` subcollection under each user profile includes a `userId` field, allowing direct access control based on `request.auth.uid` without needing to fetch the parent user document.\n*   **Structural Segregation:** Each collection is designed to contain documents with uniform security requirements. User profiles, medications, missed doses, and alerts are stored in separate collections or subcollections, simplifying security rules and preventing unintended access.\n*   **Access Modeling:** Uses path-based ownership (`/users/{userId}/medications/{medicationId}`) for user-owned data, ensuring clear ownership and straightforward security rules.\n*   **QAPs (Rules are not Filters):** The data structure supports secure `list` operations by structuring data in a way that allows security rules to efficiently authorize access without filtering data.\n*   **DBAC (No Custom Claims):** Uses the database as the source of truth for roles.\n\nThis structure enables robust security rules, atomic operations, and efficient data retrieval, making the application more maintainable and secure."
   }
 }

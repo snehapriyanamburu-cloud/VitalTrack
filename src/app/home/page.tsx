@@ -6,7 +6,7 @@ import MedicationCard from '@/components/app/medication-card';
 import { Medication } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo, useState, useEffect, useCallback } from 'react';
-import { collection, query, onSnapshot, doc } from 'firebase/firestore';
+import { collection, query, onSnapshot, doc, Timestamp, addDoc } from 'firebase/firestore';
 import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { Loader2 } from 'lucide-react';
 import FullScreenNotification from '@/components/app/full-screen-notification';
@@ -16,44 +16,42 @@ import { isToday, parse, startOfDay, isSameDay } from 'date-fns';
 
 export type MedicationStatus = 'pending' | 'taken' | 'missed';
 
-const getInitialStatuses = (): Map<string, MedicationStatus> => {
-  if (typeof window === 'undefined') {
-    return new Map();
-  }
-  const saved = window.localStorage.getItem('medicationStatuses');
-  const savedDate = window.localStorage.getItem('medicationStatusesDate');
-  if (saved && savedDate && isToday(new Date(savedDate))) {
-    try {
-      // It's possible the stored value is invalid JSON, so we wrap in a try-catch
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        return new Map(parsed);
-      }
-    } catch (e) {
-      console.error("Failed to parse medication statuses from localStorage", e);
-      return new Map();
-    }
-  }
-  return new Map();
-};
+const LOW_STOCK_THRESHOLD = 3;
 
 export default function HomePage() {
   const { user } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
   
-  const [medicationStatuses, setMedicationStatuses] = useState<Map<string, MedicationStatus>>(getInitialStatuses);
+  const [medicationStatuses, setMedicationStatuses] = useState<Map<string, MedicationStatus>>(new Map());
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   useEffect(() => {
-    const today = startOfDay(new Date()).toISOString();
+    // This effect runs only once on the client after initial hydration
+    const saved = window.localStorage.getItem('medicationStatuses');
     const savedDate = window.localStorage.getItem('medicationStatusesDate');
-    if (!savedDate || savedDate !== today) {
-      window.localStorage.setItem('medicationStatuses', JSON.stringify([]));
-      window.localStorage.setItem('medicationStatusesDate', today);
-      setMedicationStatuses(new Map());
+    
+    if (saved && savedDate && isToday(new Date(savedDate))) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setMedicationStatuses(new Map(parsed));
+        }
+      } catch (e) {
+        console.error("Failed to parse medication statuses from localStorage", e);
+        setMedicationStatuses(new Map());
+      }
+    } else {
+        // Clear storage if it's a new day
+        window.localStorage.removeItem('medicationStatuses');
+        window.localStorage.removeItem('medicationStatusesDate');
     }
   }, []);
+
+  useEffect(() => {
+    const today = startOfDay(new Date()).toISOString();
+    window.localStorage.setItem('medicationStatusesDate', today);
+  }, [medicationStatuses]);
 
   const updateStatuses = useCallback((newStatuses: Map<string, MedicationStatus>) => {
     setMedicationStatuses(newStatuses);
@@ -67,34 +65,11 @@ export default function HomePage() {
 
   const { data: medications, isLoading: loadingMedications } = useCollection<Medication>(medicationsQuery);
 
-  useEffect(() => {
-    if (!medications || !user || !firestore) return;
-    const unsubscribers = medications.map(med => {
-        const missedDosesRef = collection(firestore, 'users', user.uid, 'medications', med.id, 'missedDoses');
-        return onSnapshot(missedDosesRef, (snapshot) => {
-            snapshot.docs.forEach(doc => {
-                const missedDose = doc.data();
-                if (missedDose.missedDateTime) {
-                    const missedDate = missedDose.missedDateTime.toDate();
-                    if (isToday(missedDate)) {
-                        setMedicationStatuses(prev => {
-                            const newStatuses = new Map(prev);
-                            if (newStatuses.get(med.id) !== 'taken') {
-                                newStatuses.set(med.id, 'missed');
-                            }
-                            return newStatuses;
-                        });
-                    }
-                }
-            });
-        });
-    });
+  const handleDoseMissed = useCallback((med: Medication) => {
+    updateStatuses(new Map(medicationStatuses).set(med.id, 'missed'));
+  }, [medicationStatuses, updateStatuses]);
 
-    return () => unsubscribers.forEach(unsub => unsub());
-  }, [medications, user, firestore]);
-
-
-  const { activeAlarm, dismissAlarm } = useAlarms(medications || []);
+  const { activeAlarm, dismissAlarm } = useAlarms(medications || [], handleDoseMissed);
   
   const sortedMedications = useMemo(() => {
     if (!medications) return [];
@@ -146,16 +121,24 @@ export default function HomePage() {
     
     const currentStatus = medicationStatuses.get(med.id) || 'pending';
     
-    // Only allow marking as 'taken' if it's currently 'pending' and lock it
     if (currentStatus === 'pending') {
         const newStatus = 'taken';
-        
         updateStatuses(new Map(medicationStatuses).set(med.id, newStatus));
 
-        // Decrement remaining pills
-        if (med.remainingPills > 0) {
-            const medRef = doc(firestore, 'users', user.uid, 'medications', med.id);
-            updateDocumentNonBlocking(medRef, { remainingPills: med.remainingPills - 1 });
+        const newRemainingPills = med.remainingPills - med.pillsPerDose;
+        const medRef = doc(firestore, 'users', user.uid, 'medications', med.id);
+        updateDocumentNonBlocking(medRef, { remainingPills: newRemainingPills });
+        
+        if (newRemainingPills <= LOW_STOCK_THRESHOLD) {
+             const alertsRef = collection(firestore, 'users', user.uid, 'alerts');
+             addDoc(alertsRef, {
+                 userId: user.uid,
+                 medicationId: med.id,
+                 type: 'low_stock',
+                 message: `You are running low on ${med.name}. Only ${newRemainingPills} pills left.`,
+                 createdAt: Timestamp.now(),
+                 isRead: false
+             });
         }
 
         toast({
@@ -174,11 +157,21 @@ export default function HomePage() {
 
     updateStatuses(new Map(medicationStatuses).set(med.id, 'taken'));
 
-    // Decrement remaining pills
-    if (med.remainingPills > 0) {
-        const medRef = doc(firestore, 'users', user.uid, 'medications', med.id);
-        updateDocumentNonBlocking(medRef, { remainingPills: med.remainingPills - 1 });
-    }
+    const newRemainingPills = med.remainingPills - med.pillsPerDose;
+    const medRef = doc(firestore, 'users', user.uid, 'medications', med.id);
+    updateDocumentNonBlocking(medRef, { remainingPills: newRemainingPills });
+
+    if (newRemainingPills <= LOW_STOCK_THRESHOLD) {
+        const alertsRef = collection(firestore, 'users', user.uid, 'alerts');
+        addDoc(alertsRef, {
+            userId: user.uid,
+            medicationId: med.id,
+            type: 'low_stock',
+            message: `You are running low on ${med.name}. Only ${newRemainingPills} pills left.`,
+            createdAt: Timestamp.now(),
+            isRead: false
+        });
+   }
     
     toast({
         title: 'Dose Marked as Taken',

@@ -31,6 +31,16 @@ export interface MissedDose {
   missedDateTime: Timestamp;
 }
 
+export interface Alert {
+  id: string;
+  userId: string;
+  medicationId?: string;
+  type: 'low_stock' | 'missed_dose' | 'info';
+  message: string;
+  createdAt: Timestamp;
+  isRead: boolean;
+}
+
 export interface Dose {
     id: string;
     userId: string;
