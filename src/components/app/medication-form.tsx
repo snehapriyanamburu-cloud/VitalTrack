@@ -63,7 +63,8 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   const handleImageChange = (file: File | null, previewUrl?: string) => {
     if (file) {
       setImageFile(file);
-      setImagePreview(URL.createObjectURL(file));
+      const newPreview = URL.createObjectURL(file);
+      setImagePreview(newPreview);
     } else if (previewUrl) {
       setImageFile(null);
       setImagePreview(previewUrl);
@@ -154,7 +155,7 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       <div className="space-y-2">
         <Label>Medication Image</Label>
-        <ImageUpload onImageChange={handleImageChange} initialPreview={imagePreview || PlaceHolderImages[0].imageUrl} />
+        <ImageUpload onImageChange={handleImageChange} initialPreview={imagePreview} />
         {!medication && (
              <Button type="button" variant="outline" className="w-full" onClick={handleRecognizeMedication} disabled={isAiLoading || !imageFile}>
                 {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
