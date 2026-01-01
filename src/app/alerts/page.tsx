@@ -6,9 +6,10 @@ import { Bell, AlertTriangle, Pill } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { Alert } from '@/lib/types';
-import { collection, orderBy, query } from 'firebase/firestore';
+import { collection, orderBy, query, doc, writeBatch } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { Loader2 } from 'lucide-react';
+import { useEffect } from 'react';
 
 function AlertIcon({ type }: { type: Alert['type'] }) {
   switch (type) {
@@ -55,6 +56,20 @@ export default function AlertsPage() {
   }, [user, firestore]);
 
   const { data: alerts, isLoading } = useCollection<Alert>(alertsQuery);
+
+  useEffect(() => {
+    if (user && firestore && alerts) {
+      const unreadAlerts = alerts.filter(alert => !alert.isRead);
+      if (unreadAlerts.length > 0) {
+        const batch = writeBatch(firestore);
+        unreadAlerts.forEach(alert => {
+          const alertRef = doc(firestore, 'users', user.uid, 'alerts', alert.id);
+          batch.update(alertRef, { isRead: true });
+        });
+        batch.commit().catch(console.error);
+      }
+    }
+  }, [alerts, user, firestore]);
 
   return (
     <AppLayout>
