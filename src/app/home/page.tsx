@@ -23,7 +23,16 @@ const getInitialStatuses = (): Map<string, MedicationStatus> => {
   const saved = window.localStorage.getItem('medicationStatuses');
   const savedDate = window.localStorage.getItem('medicationStatusesDate');
   if (saved && savedDate && isToday(new Date(savedDate))) {
-    return new Map(JSON.parse(saved));
+    try {
+      // It's possible the stored value is invalid JSON, so we wrap in a try-catch
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        return new Map(parsed);
+      }
+    } catch (e) {
+      console.error("Failed to parse medication statuses from localStorage", e);
+      return new Map();
+    }
   }
   return new Map();
 };
@@ -46,10 +55,10 @@ export default function HomePage() {
     }
   }, []);
 
-  const updateStatuses = (newStatuses: Map<string, MedicationStatus>) => {
+  const updateStatuses = useCallback((newStatuses: Map<string, MedicationStatus>) => {
     setMedicationStatuses(newStatuses);
     window.localStorage.setItem('medicationStatuses', JSON.stringify(Array.from(newStatuses.entries())));
-  };
+  }, []);
   
   const medicationsQuery = useMemoFirebase(() => {
     if (!user) return null;
@@ -148,7 +157,7 @@ export default function HomePage() {
             dismissAlarm();
         }
     }
-  }, [user, toast, activeAlarm, dismissAlarm, medicationStatuses]);
+  }, [user, toast, activeAlarm, dismissAlarm, medicationStatuses, updateStatuses]);
   
   const handleTakeFromNotification = useCallback((med: Medication) => {
     updateStatuses(new Map(medicationStatuses).set(med.id, 'taken'));
@@ -157,7 +166,7 @@ export default function HomePage() {
         description: `${med.name} has been recorded.`,
     });
     dismissAlarm();
-  }, [toast, dismissAlarm, medicationStatuses]);
+  }, [toast, dismissAlarm, medicationStatuses, updateStatuses]);
 
 
   return (
