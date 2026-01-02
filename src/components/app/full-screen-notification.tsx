@@ -11,7 +11,7 @@ import { Check, X } from 'lucide-react';
 interface FullScreenNotificationProps {
   medication: Medication;
   schedule: MedicationSchedule;
-  onTake: (medication: Medication) => void;
+  onTake: (medication: Medication, schedule: MedicationSchedule) => void;
   onDismiss: () => void;
 }
 
@@ -30,38 +30,49 @@ export default function FullScreenNotification({ medication, schedule, onTake, o
 
   // Simple sound simulation
   useEffect(() => {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    
-    const playSound = () => {
-        if (audioContext.state === 'suspended') {
-            audioContext.resume();
-        }
-        const oscillator = audioContext.createOscillator();
-        const gainNode = audioContext.createGain();
+    let audioContext: AudioContext;
+    let alarmInterval: NodeJS.Timeout;
 
-        oscillator.connect(gainNode);
-        gainNode.connect(audioContext.destination);
+    const initAudio = () => {
+      if (!audioContext || audioContext.state === 'closed') {
+         audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+      }
+      
+      const playSound = () => {
+          if (audioContext.state === 'suspended') {
+              audioContext.resume();
+          }
+          const oscillator = audioContext.createOscillator();
+          const gainNode = audioContext.createGain();
 
-        oscillator.type = 'sine';
-        oscillator.frequency.setValueAtTime(660, audioContext.currentTime);
-        gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
-        gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.5);
+          oscillator.connect(gainNode);
+          gainNode.connect(audioContext.destination);
 
-        oscillator.start();
-        oscillator.stop(audioContext.currentTime + 0.5);
+          oscillator.type = 'sine';
+          oscillator.frequency.setValueAtTime(660, audioContext.currentTime);
+          gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.5);
+
+          oscillator.start();
+          oscillator.stop(audioContext.currentTime + 0.5);
+      }
+
+      playSound();
+      alarmInterval = setInterval(playSound, 2000);
     }
 
-    playSound();
-    const alarmInterval = setInterval(playSound, 2000);
+    initAudio();
 
     return () => {
-      clearInterval(alarmInterval);
-      audioContext.close();
+      if (alarmInterval) clearInterval(alarmInterval);
+      if (audioContext && audioContext.state !== 'closed') {
+        audioContext.close();
+      }
     };
   }, []);
   
   const handleTake = () => {
-      onTake(medication);
+      onTake(medication, schedule);
   }
   
   const handleDismiss = () => {
@@ -100,3 +111,5 @@ export default function FullScreenNotification({ medication, schedule, onTake, o
     </div>
   );
 }
+
+    

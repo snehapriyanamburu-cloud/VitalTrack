@@ -7,6 +7,7 @@ import { useAuth } from './use-auth';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
 import { useToast } from './use-toast';
 import { useFirestore } from '@/firebase';
+import type { ScheduleStatus } from '@/app/home/page';
 
 export interface ActiveAlarm {
   medication: Medication;
@@ -15,7 +16,11 @@ export interface ActiveAlarm {
 
 const MISSED_DOSE_TIMEOUT = 5 * 60 * 1000; // 5 minutes
 
-export function useAlarms(medications: Medication[], onDoseMissed: (medication: Medication, schedule: MedicationSchedule) => void) {
+export function useAlarms(
+  medications: Medication[], 
+  onDoseMissed: (medication: Medication, schedule: MedicationSchedule) => void,
+  getMedStatus: (medId: string) => ScheduleStatus,
+) {
   const [activeAlarm, setActiveAlarm] = useState<ActiveAlarm | null>(null);
   const [activeTimers, setActiveTimers] = useState<Map<string, NodeJS.Timeout>>(new Map());
 
@@ -24,6 +29,13 @@ export function useAlarms(medications: Medication[], onDoseMissed: (medication: 
   const { toast } = useToast();
 
   const handleMissedDose = useCallback(async (med: Medication, schedule: MedicationSchedule) => {
+    // Check if it's already missed or taken
+    const currentStatus = getMedStatus(med.id);
+    if (currentStatus[schedule.toLowerCase() as 'morning' | 'night'] !== 'pending') {
+      setActiveAlarm(null);
+      return;
+    }
+
     onDoseMissed(med, schedule);
 
     if (!user || !firestore) return;
@@ -62,14 +74,16 @@ export function useAlarms(medications: Medication[], onDoseMissed: (medication: 
     } finally {
         setActiveAlarm(null);
     }
-  }, [user, firestore, toast, onDoseMissed]);
+  }, [user, firestore, toast, onDoseMissed, getMedStatus]);
 
   const upcomingAlarms = useMemo(() => {
     const now = new Date();
     const alarms: { time: Date; medication: Medication; schedule: MedicationSchedule }[] = [];
 
     medications.forEach(med => {
-      if (med.morningEnabled && med.morningTime) {
+      const medStatus = getMedStatus(med.id);
+      
+      if (med.morningEnabled && med.morningTime && medStatus.morning === 'pending') {
         try {
           const alarmTime = parse(med.morningTime, 'hh:mm a', new Date());
           if (alarmTime > now) {
@@ -77,7 +91,7 @@ export function useAlarms(medications: Medication[], onDoseMissed: (medication: 
           }
         } catch(e) { console.error(e); }
       }
-      if (med.nightEnabled && med.nightTime) {
+      if (med.nightEnabled && med.nightTime && medStatus.night === 'pending') {
         try {
           const alarmTime = parse(med.nightTime, 'hh:mm a', new Date());
           if (alarmTime > now) {
@@ -88,7 +102,7 @@ export function useAlarms(medications: Medication[], onDoseMissed: (medication: 
     });
 
     return alarms.sort((a, b) => a.time.getTime() - b.time.getTime());
-  }, [medications]);
+  }, [medications, getMedStatus]);
 
 
   useEffect(() => {
@@ -97,24 +111,27 @@ export function useAlarms(medications: Medication[], onDoseMissed: (medication: 
     const newTimers = new Map<string, NodeJS.Timeout>();
 
     if (upcomingAlarms.length > 0 && !activeAlarm) {
-      const nextAlarm = upcomingAlarms[0];
-      const timeToAlarm = nextAlarm.time.getTime() - new Date().getTime();
-      
-      if (timeToAlarm > 0) {
-        const alarmId = `${nextAlarm.medication.id}-${nextAlarm.schedule}-${format(nextAlarm.time, 'yyyy-MM-dd-HH-mm')}`;
-
-        const alarmTimeout = setTimeout(() => {
-          setActiveAlarm({ medication: nextAlarm.medication, schedule: nextAlarm.schedule });
-          
-          const missedDoseTimeout = setTimeout(() => {
-            handleMissedDose(nextAlarm.medication, nextAlarm.schedule);
-          }, MISSED_DOSE_TIMEOUT);
-          
-          newTimers.set(`missed-${alarmId}`, missedDoseTimeout);
-        }, timeToAlarm);
+      upcomingAlarms.forEach(nextAlarm => {
+        const timeToAlarm = nextAlarm.time.getTime() - new Date().getTime();
         
-        newTimers.set(`alarm-${alarmId}`, alarmTimeout);
-      }
+        if (timeToAlarm > 0) {
+          const alarmId = `${nextAlarm.medication.id}-${nextAlarm.schedule}-${format(nextAlarm.time, 'yyyy-MM-dd-HH-mm')}`;
+
+          if (!activeTimers.has(`alarm-${alarmId}`)) {
+            const alarmTimeout = setTimeout(() => {
+              setActiveAlarm({ medication: nextAlarm.medication, schedule: nextAlarm.schedule });
+              
+              const missedDoseTimeout = setTimeout(() => {
+                handleMissedDose(nextAlarm.medication, nextAlarm.schedule);
+              }, MISSED_DOSE_TIMEOUT);
+              
+              newTimers.set(`missed-${alarmId}`, missedDoseTimeout);
+            }, timeToAlarm);
+            
+            newTimers.set(`alarm-${alarmId}`, alarmTimeout);
+          }
+        }
+      });
     }
     
     setActiveTimers(newTimers);
@@ -152,3 +169,5 @@ export function useAlarms(medications: Medication[], onDoseMissed: (medication: 
 
   return { activeAlarm, dismissAlarm };
 }
+
+    

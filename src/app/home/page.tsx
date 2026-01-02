@@ -6,7 +6,7 @@ import MedicationCard from '@/components/app/medication-card';
 import { Medication, MedicationSchedule } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo, useState, useEffect, useCallback } from 'react';
-import { collection, query, onSnapshot, doc, Timestamp, addDoc } from 'firebase/firestore';
+import { collection, query, doc, Timestamp, addDoc } from 'firebase/firestore';
 import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { Loader2 } from 'lucide-react';
 import FullScreenNotification from '@/components/app/full-screen-notification';
@@ -16,6 +16,11 @@ import { isToday, parse, startOfDay, isSameDay } from 'date-fns';
 
 export type MedicationStatus = 'pending' | 'taken' | 'missed';
 
+export interface ScheduleStatus {
+  morning: MedicationStatus;
+  night: MedicationStatus;
+}
+
 const LOW_STOCK_THRESHOLD = 3;
 
 export default function HomePage() {
@@ -23,13 +28,12 @@ export default function HomePage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   
-  const [medicationStatuses, setMedicationStatuses] = useState<Map<string, MedicationStatus>>(new Map());
+  const [medicationStatuses, setMedicationStatuses] = useState<Map<string, ScheduleStatus>>(new Map());
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   useEffect(() => {
-    // This effect runs only once on the client after initial hydration
-    const saved = window.localStorage.getItem('medicationStatuses');
-    const savedDate = window.localStorage.getItem('medicationStatusesDate');
+    const saved = window.localStorage.getItem('medicationScheduleStatuses');
+    const savedDate = window.localStorage.getItem('medicationScheduleStatusesDate');
     
     if (saved && savedDate && isToday(new Date(savedDate))) {
       try {
@@ -42,20 +46,24 @@ export default function HomePage() {
         setMedicationStatuses(new Map());
       }
     } else {
-        // Clear storage if it's a new day
-        window.localStorage.removeItem('medicationStatuses');
-        window.localStorage.removeItem('medicationStatusesDate');
+        window.localStorage.removeItem('medicationScheduleStatuses');
+        window.localStorage.removeItem('medicationScheduleStatusesDate');
     }
   }, []);
 
   useEffect(() => {
     const today = startOfDay(new Date()).toISOString();
-    window.localStorage.setItem('medicationStatusesDate', today);
+    window.localStorage.setItem('medicationScheduleStatusesDate', today);
+    window.localStorage.setItem('medicationScheduleStatuses', JSON.stringify(Array.from(medicationStatuses.entries())));
   }, [medicationStatuses]);
 
-  const updateStatuses = useCallback((newStatuses: Map<string, MedicationStatus>) => {
-    setMedicationStatuses(newStatuses);
-    window.localStorage.setItem('medicationStatuses', JSON.stringify(Array.from(newStatuses.entries())));
+  const updateStatus = useCallback((medicationId: string, schedule: 'morning' | 'night', newStatus: MedicationStatus) => {
+    setMedicationStatuses(prev => {
+      const newStatuses = new Map(prev);
+      const currentStatus = newStatuses.get(medicationId) || { morning: 'pending', night: 'pending' };
+      newStatuses.set(medicationId, { ...currentStatus, [schedule]: newStatus });
+      return newStatuses;
+    });
   }, []);
   
   const medicationsQuery = useMemoFirebase(() => {
@@ -65,17 +73,20 @@ export default function HomePage() {
 
   const { data: medications, isLoading: loadingMedications } = useCollection<Medication>(medicationsQuery);
 
-  const handleDoseMissed = useCallback((med: Medication) => {
-    updateStatuses(new Map(medicationStatuses).set(med.id, 'missed'));
-  }, [medicationStatuses, updateStatuses]);
+  const getMedStatus = useCallback((medId: string): ScheduleStatus => {
+    return medicationStatuses.get(medId) || { morning: 'pending', night: 'pending' };
+  }, [medicationStatuses]);
 
-  const { activeAlarm, dismissAlarm } = useAlarms(medications || [], handleDoseMissed);
+
+  const handleDoseMissed = useCallback((med: Medication, schedule: MedicationSchedule) => {
+    updateStatus(med.id, schedule.toLowerCase() as 'morning' | 'night', 'missed');
+  }, [updateStatus]);
+
+  const { activeAlarm, dismissAlarm } = useAlarms(medications || [], handleDoseMissed, getMedStatus);
   
   const sortedMedications = useMemo(() => {
     if (!medications) return [];
 
-    const now = new Date();
-    
     const getStatusOrder = (status: MedicationStatus) => {
         switch (status) {
             case 'pending': return 1;
@@ -84,46 +95,42 @@ export default function HomePage() {
             default: return 4;
         }
     }
+    
+    const isPending = (med: Medication) => {
+        const statuses = getMedStatus(med.id);
+        return (med.morningEnabled && statuses.morning === 'pending') || (med.nightEnabled && statuses.night === 'pending');
+    }
 
     const filteredForDay = medications.filter(med => isSameDay(selectedDate, new Date())); // For now, only show today's meds
 
     return [...filteredForDay].sort((a, b) => {
-      const statusA = medicationStatuses.get(a.id) || 'pending';
-      const statusB = medicationStatuses.get(b.id) || 'pending';
+        const aIsPending = isPending(a);
+        const bIsPending = isPending(b);
+        if (aIsPending && !bIsPending) return -1;
+        if (!aIsPending && bIsPending) return 1;
 
-      const statusOrderA = getStatusOrder(statusA);
-      const statusOrderB = getStatusOrder(statusB);
-
-      if (statusOrderA !== statusOrderB) {
-        return statusOrderA - statusOrderB;
-      }
-      
-      const aTime = a.morningTime || a.nightTime;
-      const bTime = b.morningTime || b.nightTime;
-      
-      if (!aTime || !bTime) {
-        return 0;
-      }
-
-      try {
-        const timeA = parse(aTime, 'hh:mm a', new Date());
-        const timeB = parse(bTime, 'hh:mm a', new Date());
-
-        return timeA.getTime() - timeB.getTime();
-      } catch (e) {
-        return 0;
-      }
+        const aTime = a.morningTime || a.nightTime;
+        const bTime = b.morningTime || b.nightTime;
+        
+        if (!aTime || !bTime) return 0;
+        
+        try {
+            const timeA = parse(aTime, 'hh:mm a', new Date());
+            const timeB = parse(bTime, 'hh:mm a', new Date());
+            return timeA.getTime() - timeB.getTime();
+        } catch (e) {
+            return 0;
+        }
     });
-  }, [medications, medicationStatuses, selectedDate]);
+  }, [medications, selectedDate, getMedStatus]);
 
-  const handleToggleTaken = useCallback((med: Medication) => {
+  const handleToggleTaken = useCallback((med: Medication, schedule: 'morning' | 'night') => {
     if (!user || !firestore) return;
     
-    const currentStatus = medicationStatuses.get(med.id) || 'pending';
+    const currentStatuses = getMedStatus(med.id);
     
-    if (currentStatus === 'pending') {
-        const newStatus = 'taken';
-        updateStatuses(new Map(medicationStatuses).set(med.id, newStatus));
+    if (currentStatuses[schedule] === 'pending') {
+        updateStatus(med.id, schedule, 'taken');
 
         const newRemainingPills = med.remainingPills - med.pillsPerDose;
         const medRef = doc(firestore, 'users', user.uid, 'medications', med.id);
@@ -143,19 +150,20 @@ export default function HomePage() {
 
         toast({
             title: 'Dose Marked as Taken',
-            description: `${med.name} has been recorded.`,
+            description: `${med.name} (${schedule}) has been recorded.`,
         });
 
-        if (activeAlarm?.id === med.id) {
+        if (activeAlarm?.medication.id === med.id && activeAlarm.schedule.toLowerCase() === schedule) {
             dismissAlarm(false); // Don't mark as missed
         }
     }
-  }, [user, firestore, toast, activeAlarm, dismissAlarm, medicationStatuses, updateStatuses]);
+  }, [user, firestore, toast, activeAlarm, dismissAlarm, updateStatus, getMedStatus]);
   
-  const handleTakeFromNotification = useCallback((med: Medication) => {
+  const handleTakeFromNotification = useCallback((med: Medication, schedule: MedicationSchedule) => {
      if (!user || !firestore) return;
 
-    updateStatuses(new Map(medicationStatuses).set(med.id, 'taken'));
+    const scheduleKey = schedule.toLowerCase() as 'morning' | 'night';
+    updateStatus(med.id, scheduleKey, 'taken');
 
     const newRemainingPills = med.remainingPills - med.pillsPerDose;
     const medRef = doc(firestore, 'users', user.uid, 'medications', med.id);
@@ -175,10 +183,10 @@ export default function HomePage() {
     
     toast({
         title: 'Dose Marked as Taken',
-        description: `${med.name} has been recorded.`,
+        description: `${med.name} (${schedule}) has been recorded.`,
     });
     dismissAlarm(false); // Don't mark as missed
-  }, [user, firestore, toast, dismissAlarm, medicationStatuses, updateStatuses]);
+  }, [user, firestore, toast, dismissAlarm, updateStatus]);
 
 
   return (
@@ -192,12 +200,12 @@ export default function HomePage() {
           </div>
         ) : sortedMedications && sortedMedications.length > 0 ? (
           <div className="grid grid-cols-1 gap-4">
-            {sortedMedications.map((med, index) => (
+            {sortedMedications.map((med) => (
               <MedicationCard 
                 key={med.id} 
                 medication={med} 
-                onToggleTaken={() => handleToggleTaken(med)}
-                status={medicationStatuses.get(med.id) || 'pending'}
+                onToggleTaken={(schedule) => handleToggleTaken(med, schedule)}
+                status={getMedStatus(med.id)}
               />
             ))}
           </div>
@@ -219,3 +227,5 @@ export default function HomePage() {
     </AppLayout>
   );
 }
+
+    
