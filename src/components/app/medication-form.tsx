@@ -15,14 +15,12 @@ import { useFirestore } from '@/firebase';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { useState } from 'react';
-import { Loader2, Sparkles } from 'lucide-react';
+import { useState, ChangeEvent } from 'react';
+import { Loader2, Sparkles, Camera } from 'lucide-react';
 import { recognizeMedication } from '@/ai/flows/automatic-medication-recognition';
 import SmartSchedule from './smart-schedule';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { updateDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '../ui/carousel';
-import { Card, CardContent } from '../ui/card';
 import Image from 'next/image';
 
 const medicationSchema = z.object({
@@ -47,9 +45,8 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   const [loading, setLoading] = useState(false);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] useState<string | null>(medication?.imageUrl || null);
+  const [imagePreview, setImagePreview] = useState<string | null>(medication?.imageUrl || PlaceHolderImages[0].imageUrl);
   const firestore = useFirestore();
-  const [isCustom, setIsCustom] = useState(false);
 
 
   const { control, handleSubmit, register, formState: { errors }, setValue } = useForm<MedicationFormData>({
@@ -64,23 +61,18 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     },
   });
   
-  const handleImageChange = (file: File | null, previewUrl?: string) => {
-    setImageFile(file);
+  const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     if (file) {
-      // For custom file uploads
       const newPreview = URL.createObjectURL(file);
+      setImageFile(file);
       setImagePreview(newPreview);
-       setIsCustom(true);
-    } else if (previewUrl) {
-      // For placeholder selections
-      setImagePreview(previewUrl);
-       setIsCustom(false);
     }
   };
 
   const handleRecognizeMedication = async () => {
     if (!imageFile) {
-        toast({ title: 'No Image', description: 'Please select an image first.', variant: 'destructive' });
+        toast({ title: 'No Image', description: 'Please upload an image first.', variant: 'destructive' });
         return;
     }
     setIsAiLoading(true);
@@ -160,43 +152,37 @@ export function MedicationForm({ medication }: MedicationFormProps) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      <div className="space-y-2">
-        <Label>Medication Image</Label>
-        <p className="text-center text-sm text-muted-foreground">Select a placeholder image</p>
-
-        <Carousel
-            opts={{
-                align: "start",
-                loop: true,
-            }}
-            className="w-full max-w-xs mx-auto"
+       <div className="space-y-4">
+        <div className="relative w-32 h-32 mx-auto">
+        <label
+            htmlFor="image-upload"
+            className="cursor-pointer group"
         >
-            <CarouselContent>
-                {PlaceHolderImages.map((image) => (
-                    <CarouselItem key={image.id} className="basis-1/3">
-                        <div className="p-1">
-                            <Card 
-                                className={`cursor-pointer ${!isCustom && imagePreview === image.imageUrl ? 'border-primary ring-2 ring-primary' : ''}`}
-                                onClick={() => handleImageChange(null, image.imageUrl)}
-                            >
-                                <CardContent className="flex aspect-square items-center justify-center p-1">
-                                    <Image 
-                                        src={image.imageUrl} 
-                                        alt={image.description}
-                                        width={100}
-                                        height={100}
-                                        className="rounded-md object-cover"
-                                    />
-                                </CardContent>
-                            </Card>
-                        </div>
-                    </CarouselItem>
-                ))}
-            </CarouselContent>
-            <CarouselPrevious />
-            <CarouselNext />
-        </Carousel>
+            <div className="w-32 h-32 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center bg-gray-50 overflow-hidden">
+            {imagePreview ? (
+                <Image src={imagePreview} alt="Medication preview" layout="fill" objectFit="cover" />
+            ) : (
+                <Camera className="w-12 h-12 text-gray-400" />
+            )}
+            </div>
+            <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <Camera className="w-10 h-10 text-white" />
+            </div>
+        </label>
+        <Input
+            id="image-upload"
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleImageChange}
+        />
+        </div>
       </div>
+
+      <Button type="button" variant="outline" className="w-full" onClick={handleRecognizeMedication} disabled={isAiLoading}>
+        {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-yellow-500" />}
+        Recognize Medication (AI)
+      </Button>
 
       <div className="space-y-2">
         <Label htmlFor="name">Medicine Name</Label>
