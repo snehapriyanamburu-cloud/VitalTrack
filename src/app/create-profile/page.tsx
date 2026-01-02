@@ -14,6 +14,7 @@ import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import ImageUpload from '@/components/app/image-upload';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { FirebaseError } from 'firebase/app';
 
 const presetAvatars = [
   'https://picsum.photos/seed/avatar1/200/200',
@@ -80,11 +81,19 @@ export default function CreateProfilePage() {
       router.push('/home');
     } catch (error: any) {
       console.error(error);
-      toast({
-        title: "Sign up failed",
-        description: error.message || "Could not create your account. Please try again.",
-        variant: "destructive",
-      });
+      if (error instanceof FirebaseError && error.code === 'auth/email-already-in-use') {
+        toast({
+          title: "Sign up failed",
+          description: "An account with this email address already exists.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Sign up failed",
+          description: error.message || "Could not create your account. Please try again.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setLoading(false);
     }

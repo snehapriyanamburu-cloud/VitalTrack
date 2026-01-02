@@ -54,7 +54,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const fullProfile: UserProfile = {
       id: newUser.uid,
       username: profileData.username,
-      photoURL: profileData.photoURL,
+      photoURL: profileData.photoURL || null, // Ensure photoURL is not undefined
       phoneNumber: profileData.phoneNumber,
       caretakerName: profileData.caretakerName,
       caretakerPhoneNumber: profileData.caretakerPhoneNumber,
