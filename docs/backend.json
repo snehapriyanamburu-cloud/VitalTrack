@@ -57,25 +57,29 @@
           "type": "string",
           "description": "The name of the medication."
         },
-        "image": {
+        "imageUrl": {
           "type": "string",
           "description": "URL or reference to the medication image stored in Firebase Storage."
         },
-        "schedule": {
-          "type": "string",
-          "description": "The schedule for the medication (Morning, Afternoon, Night)."
+        "morningEnabled": {
+          "type": "boolean",
+          "description": "Whether the morning schedule is enabled."
         },
-        "alarmTime": {
+        "morningTime": {
           "type": "string",
-          "description": "The time the alarm should trigger, in HH:MM AM/PM format."
+          "description": "The time for the morning dose, in HH:MM AM/PM format."
         },
-        "dosage": {
+        "nightEnabled": {
+          "type": "boolean",
+          "description": "Whether the night schedule is enabled."
+        },
+        "nightTime": {
+          "type": "string",
+          "description": "The time for the night dose, in HH:MM AM/PM format."
+        },
+        "pillsPerDose": {
           "type": "number",
           "description": "The number of pills per dose."
-        },
-        "reminderType": {
-          "type": "string",
-          "description": "The reminder type (Before food, After food, Anytime)."
         },
         "remainingPills": {
           "type": "number",
@@ -86,11 +90,8 @@
         "id",
         "userId",
         "name",
-        "image",
-        "schedule",
-        "alarmTime",
-        "dosage",
-        "reminderType",
+        "imageUrl",
+        "pillsPerDose",
         "remainingPills"
       ]
     },

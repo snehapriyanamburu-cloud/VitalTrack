@@ -1,6 +1,6 @@
 'use client';
 
-import { Medication } from '@/lib/types';
+import { Medication, MedicationSchedule } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import Image from 'next/image';
@@ -10,13 +10,14 @@ import { Check, X } from 'lucide-react';
 
 interface FullScreenNotificationProps {
   medication: Medication;
+  schedule: MedicationSchedule;
   onTake: (medication: Medication) => void;
   onDismiss: () => void;
 }
 
 const TIMEOUT_DURATION = 5 * 60 * 1000; // 5 minutes
 
-export default function FullScreenNotification({ medication, onTake, onDismiss }: FullScreenNotificationProps) {
+export default function FullScreenNotification({ medication, schedule, onTake, onDismiss }: FullScreenNotificationProps) {
   const [progress, setProgress] = useState(100);
 
   useEffect(() => {
@@ -80,11 +81,11 @@ export default function FullScreenNotification({ medication, onTake, onDismiss }
                 data-ai-hint={medication.imageHint}
             />
           <CardTitle className="text-3xl font-bold mt-4">{medication.name}</CardTitle>
-          <CardDescription className="text-lg">It&apos;s time for your medication.</CardDescription>
+          <CardDescription className="text-lg">It&apos;s time for your {schedule.toLowerCase()} medication.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2 text-center">
           <p><span className="font-semibold">Dose:</span> {medication.pillsPerDose} pill(s)</p>
-          <p><span className="font-semibold">Instructions:</span> {medication.reminderType}</p>
+          <p><span className="font-semibold">Time:</span> {schedule === 'Morning' ? medication.morningTime : medication.nightTime}</p>
         </CardContent>
         <CardFooter className="flex flex-col gap-4">
           <Button size="lg" className="w-full h-16 text-xl" onClick={handleTake}>

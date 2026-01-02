@@ -11,16 +11,19 @@ export interface UserProfile {
   caretakerPhoneNumber: string;
 }
 
+export type MedicationSchedule = 'Morning' | 'Night';
+
 export interface Medication {
   id: string;
   userId: string;
   name: string;
   imageUrl: string;
   imageHint: string;
-  schedule: 'Morning' | 'Afternoon' | 'Night';
-  alarmTime: string; // "HH:MM"
+  morningEnabled: boolean;
+  morningTime: string | null; // "HH:MM AM/PM"
+  nightEnabled: boolean;
+  nightTime: string | null; // "HH:MM AM/PM"
   pillsPerDose: number;
-  reminderType: 'Before food' | 'After food' | 'Anytime';
   remainingPills: number;
 }
 
@@ -29,6 +32,7 @@ export interface MissedDose {
   medicationId: string;
   userId: string; // Denormalized for security rules/queries
   missedDateTime: Timestamp;
+  schedule: MedicationSchedule;
 }
 
 export interface Alert {

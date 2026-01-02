@@ -3,7 +3,7 @@
 import AppLayout from '@/components/app/app-layout';
 import Header from '@/components/app/home-header';
 import MedicationCard from '@/components/app/medication-card';
-import { Medication } from '@/lib/types';
+import { Medication, MedicationSchedule } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import { collection, query, onSnapshot, doc, Timestamp, addDoc } from 'firebase/firestore';
@@ -75,7 +75,6 @@ export default function HomePage() {
     if (!medications) return [];
 
     const now = new Date();
-    const currentTime = now.getHours() * 60 + now.getMinutes();
     
     const getStatusOrder = (status: MedicationStatus) => {
         switch (status) {
@@ -99,20 +98,21 @@ export default function HomePage() {
         return statusOrderA - statusOrderB;
       }
       
-      if (!a.alarmTime || !b.alarmTime) {
+      const aTime = a.morningTime || a.nightTime;
+      const bTime = b.morningTime || b.nightTime;
+      
+      if (!aTime || !bTime) {
         return 0;
       }
 
-      const timeA = parse(a.alarmTime, 'HH:mm', new Date());
-      const timeB = parse(b.alarmTime, 'HH:mm', new Date());
+      try {
+        const timeA = parse(aTime, 'hh:mm a', new Date());
+        const timeB = parse(bTime, 'hh:mm a', new Date());
 
-      const minutesA = timeA.getHours() * 60 + timeA.getMinutes();
-      const minutesB = timeB.getHours() * 60 + timeB.getMinutes();
-
-      const diffA = (minutesA - currentTime + 24 * 60) % (24 * 60);
-      const diffB = (minutesB - currentTime + 24 * 60) % (24 * 60);
-
-      return diffA - diffB;
+        return timeA.getTime() - timeB.getTime();
+      } catch (e) {
+        return 0;
+      }
     });
   }, [medications, medicationStatuses, selectedDate]);
 
@@ -196,7 +196,6 @@ export default function HomePage() {
               <MedicationCard 
                 key={med.id} 
                 medication={med} 
-                isNext={index === 0 && (medicationStatuses.get(med.id) || 'pending') === 'pending'}
                 onToggleTaken={() => handleToggleTaken(med)}
                 status={medicationStatuses.get(med.id) || 'pending'}
               />
@@ -211,7 +210,8 @@ export default function HomePage() {
       </div>
       {activeAlarm && (
         <FullScreenNotification 
-          medication={activeAlarm}
+          medication={activeAlarm.medication}
+          schedule={activeAlarm.schedule}
           onTake={handleTakeFromNotification}
           onDismiss={() => dismissAlarm(true)} // Mark as missed on dismiss
         />

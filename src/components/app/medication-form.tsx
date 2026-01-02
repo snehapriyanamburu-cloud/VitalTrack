@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, Controller } from 'react-hook-form';
@@ -7,7 +6,6 @@ import * as z from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/hooks/use-auth';
 import { Medication } from '@/lib/types';
 import { collection, doc } from 'firebase/firestore';
@@ -18,19 +16,31 @@ import { useToast } from '@/hooks/use-toast';
 import { useState, ChangeEvent } from 'react';
 import { Loader2, Sparkles, Camera } from 'lucide-react';
 import { recognizeMedication } from '@/ai/flows/automatic-medication-recognition';
-import SmartSchedule from './smart-schedule';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { updateDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import Image from 'next/image';
+import { Checkbox } from '../ui/checkbox';
+import { cn } from '@/lib/utils';
 
 const medicationSchema = z.object({
   name: z.string().min(1, 'Medication name is required'),
-  schedule: z.enum(['Morning', 'Afternoon', 'Night']),
-  alarmTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Invalid time format (HH:MM)'),
+  morningEnabled: z.boolean().default(false),
+  morningTime: z.string().optional(),
+  nightEnabled: z.boolean().default(false),
+  nightTime: z.string().optional(),
   pillsPerDose: z.coerce.number().min(1, 'Must be at least 1 pill'),
-  reminderType: z.enum(['Before food', 'After food', 'Anytime']),
   remainingPills: z.coerce.number().min(0, 'Cannot be negative'),
+}).refine(data => data.morningEnabled || data.nightEnabled, {
+    message: "At least one schedule (Morning or Night) must be enabled.",
+    path: ["morningEnabled"],
+}).refine(data => !data.morningEnabled || (data.morningTime && data.morningTime.match(/^(0[1-9]|1[0-2]):[0-5][0-9] (AM|PM)$/i)), {
+    message: "Morning time must be in HH:MM AM/PM format (e.g., 08:30 AM).",
+    path: ["morningTime"],
+}).refine(data => !data.nightEnabled || (data.nightTime && data.nightTime.match(/^(0[1-9]|1[0-2]):[0-5][0-9] (AM|PM)$/i)), {
+    message: "Night time must be in HH:MM AM/PM format (e.g., 09:00 PM).",
+    path: ["nightTime"],
 });
+
 
 type MedicationFormData = z.infer<typeof medicationSchema>;
 
@@ -49,17 +59,21 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   const firestore = useFirestore();
 
 
-  const { control, handleSubmit, register, formState: { errors }, setValue } = useForm<MedicationFormData>({
+  const { control, handleSubmit, register, formState: { errors }, setValue, watch } = useForm<MedicationFormData>({
     resolver: zodResolver(medicationSchema),
     defaultValues: {
       name: medication?.name || '',
-      schedule: medication?.schedule || 'Morning',
-      alarmTime: medication?.alarmTime || '08:00',
+      morningEnabled: medication?.morningEnabled || false,
+      morningTime: medication?.morningTime || '08:00 AM',
+      nightEnabled: medication?.nightEnabled || false,
+      nightTime: medication?.nightTime || '09:00 PM',
       pillsPerDose: medication?.pillsPerDose || 1,
-      reminderType: medication?.reminderType || 'Anytime',
       remainingPills: medication?.remainingPills || 30,
     },
   });
+  
+  const watchMorningEnabled = watch('morningEnabled');
+  const watchNightEnabled = watch('nightEnabled');
   
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -97,12 +111,11 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     if (!user) return;
     setLoading(true);
     
-    // Immediately navigate and show loading toast
     router.push('/home');
     const { id: toastId, update } = toast({ title: 'Saving Medication...', description: 'Your medication is being saved.' });
 
     const saveMedication = async () => {
-      let imageUrl: string | undefined = imagePreview; // Start with the current preview
+      let imageUrl: string | undefined = imagePreview;
       let imageHint: string | undefined = medication?.imageHint;
 
       if (imageFile) {
@@ -115,17 +128,15 @@ export function MedicationForm({ medication }: MedicationFormProps) {
         } catch (error) {
           console.error("Image upload failed", error);
           update({ id: toastId, title: 'Error', description: 'Failed to upload image.', variant: 'destructive' });
-          setLoading(false); // allow re-submission
-          router.back(); // stay on page on error
+          setLoading(false);
+          router.back();
           return;
         }
       } else if (imagePreview) {
-        // A placeholder image was selected, or it's an existing medication
         imageUrl = imagePreview;
         const selectedPlaceholder = PlaceHolderImages.find(p => p.imageUrl === imagePreview);
         imageHint = selectedPlaceholder ? selectedPlaceholder.imageHint : (medication?.imageHint || "custom image");
       } else {
-        // No image selected for a new medication, assign a random one
         const randomImage = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)];
         imageUrl = randomImage.imageUrl;
         imageHint = randomImage.imageHint;
@@ -136,6 +147,8 @@ export function MedicationForm({ medication }: MedicationFormProps) {
         userId: user.uid,
         imageUrl: imageUrl,
         imageHint: imageHint,
+        morningTime: data.morningEnabled ? data.morningTime : null,
+        nightTime: data.nightEnabled ? data.nightTime : null,
       };
 
       if (medication) {
@@ -190,33 +203,51 @@ export function MedicationForm({ medication }: MedicationFormProps) {
         {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="schedule">Schedule</Label>
-          <Controller
-            name="schedule"
-            control={control}
-            render={({ field }) => (
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Morning">Morning</SelectItem>
-                  <SelectItem value="Afternoon">Afternoon</SelectItem>
-                  <SelectItem value="Night">Night</SelectItem>
-                </SelectContent>
-              </Select>
-            )}
-          />
+      <div className="space-y-4 rounded-lg border p-4">
+        <h3 className="font-semibold text-lg">Schedules</h3>
+        {errors.morningEnabled && <p className="text-sm text-destructive">{errors.morningEnabled.message}</p>}
+        <div className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Controller
+              name="morningEnabled"
+              control={control}
+              render={({ field }) => (
+                  <Checkbox id="morningEnabled" checked={field.value} onCheckedChange={field.onChange} />
+              )}
+            />
+            <Label htmlFor="morningEnabled" className="text-base font-semibold">Morning</Label>
+            <Input 
+                id="morningTime" 
+                type="text"
+                placeholder="e.g. 08:30 AM"
+                {...register('morningTime')} 
+                className={cn(!watchMorningEnabled && "hidden")}
+            />
+          </div>
+          {errors.morningTime && <p className="text-sm text-destructive pl-10">{errors.morningTime.message}</p>}
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="alarmTime">Alarm Time</Label>
-          <Input id="alarmTime" type="time" {...register('alarmTime')} />
-          {errors.alarmTime && <p className="text-sm text-destructive">{errors.alarmTime.message}</p>}
+
+        <div className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Controller
+              name="nightEnabled"
+              control={control}
+              render={({ field }) => (
+                  <Checkbox id="nightEnabled" checked={field.value} onCheckedChange={field.onChange} />
+              )}
+            />
+            <Label htmlFor="nightEnabled" className="text-base font-semibold">Night</Label>
+            <Input 
+                id="nightTime" 
+                type="text"
+                placeholder="e.g. 09:00 PM"
+                {...register('nightTime')} 
+                className={cn(!watchNightEnabled && "hidden")}
+            />
+          </div>
+          {errors.nightTime && <p className="text-sm text-destructive pl-10">{errors.nightTime.message}</p>}
         </div>
       </div>
-      
-      {medication && <SmartSchedule medication={medication} onSuggestionApply={(time) => setValue('alarmTime', time)} />}
-
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
@@ -229,24 +260,6 @@ export function MedicationForm({ medication }: MedicationFormProps) {
           <Input id="remainingPills" type="number" {...register('remainingPills')} />
           {errors.remainingPills && <p className="text-sm text-destructive">{errors.remainingPills.message}</p>}
         </div>
-      </div>
-      
-      <div className="space-y-2">
-        <Label htmlFor="reminderType">Reminder Type</Label>
-        <Controller
-            name="reminderType"
-            control={control}
-            render={({ field }) => (
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Before food">Before food</SelectItem>
-                  <SelectItem value="After food">After food</SelectItem>
-                  <SelectItem value="Anytime">Anytime</SelectItem>
-                </SelectContent>
-              </Select>
-            )}
-          />
       </div>
 
       <Button type="submit" className="w-full h-12 text-lg" disabled={loading}>
