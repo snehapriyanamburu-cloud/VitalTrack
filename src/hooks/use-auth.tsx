@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { User, signOut as firebaseSignOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import { User, signOut as firebaseSignOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { useUser, useFirestore, useAuth as useFirebaseAuth } from '@/firebase';
@@ -10,6 +10,9 @@ interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
   loading: boolean;
+  appLocked: boolean;
+  setAppLocked: (locked: boolean) => void;
+  unlockApp: (password: string) => Promise<void>;
   signIn: (email: string, pass: string) => Promise<any>;
   signUp: (email: string, pass: string, profileData: Omit<UserProfile, 'id'>) => Promise<any>;
   signOut: () => Promise<void>;
@@ -23,6 +26,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const auth = useFirebaseAuth();
   const firestore = useFirestore();
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [appLocked, setAppLocked] = useState(true);
   
   const loading = isUserLoading;
 
@@ -33,18 +37,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (profileDoc.exists()) {
           setProfile({ id: profileDoc.id, ...profileDoc.data() } as UserProfile);
         } else {
-          setProfile(null); // Explicitly set to null if no profile
+          setProfile(null);
         }
+        // Keep app locked on initial load if user is already signed in
+        setAppLocked(true);
       } else {
         setProfile(null);
+        setAppLocked(false); // No user, so no lock
       }
     };
 
     fetchProfile();
   }, [user, firestore]);
 
-  const signIn = (email: string, pass: string) => {
-    return signInWithEmailAndPassword(auth, email, pass);
+  const signIn = async (email: string, pass: string) => {
+    const result = await signInWithEmailAndPassword(auth, email, pass);
+    setAppLocked(false);
+    return result;
   };
 
   const signUp = async (email: string, pass: string, profileData: Omit<UserProfile, 'id'>) => {
@@ -54,7 +63,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const fullProfile: UserProfile = {
       id: newUser.uid,
       username: profileData.username,
-      photoURL: profileData.photoURL || null, // Ensure photoURL is not undefined
+      photoURL: profileData.photoURL || null,
       phoneNumber: profileData.phoneNumber,
       caretakerName: profileData.caretakerName,
       caretakerPhoneNumber: profileData.caretakerPhoneNumber,
@@ -63,11 +72,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await setDoc(doc(firestore, 'users', newUser.uid), fullProfile);
     
     setProfile(fullProfile);
+    setAppLocked(false);
     
     return userCredential;
   };
 
-  const signOut = () => {
+  const signOut = async () => {
+    setAppLocked(false);
     return firebaseSignOut(auth);
   };
 
@@ -76,9 +87,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const userDocRef = doc(firestore, 'users', user.uid);
     await updateDoc(userDocRef, data);
     setProfile(prev => prev ? { ...prev, ...data } : null);
-  }
+  };
 
-  const value = { user, profile, loading, signIn, signUp, signOut, updateUserProfile };
+  const unlockApp = async (password: string) => {
+    if (!user || !user.email) throw new Error("User not authenticated or email missing.");
+    const credential = EmailAuthProvider.credential(user.email, password);
+    await reauthenticateWithCredential(user, credential);
+    setAppLocked(false);
+  };
+
+  const value = { user, profile, loading, signIn, signUp, signOut, updateUserProfile, appLocked, setAppLocked, unlockApp };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
