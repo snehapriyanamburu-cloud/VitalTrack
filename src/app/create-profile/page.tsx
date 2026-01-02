@@ -10,8 +10,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import ImageUpload from '@/components/app/image-upload';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { FirebaseError } from 'firebase/app';
@@ -31,27 +29,15 @@ export default function CreateProfilePage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [caretakerName, setCaretakerName] = useState('');
   const [caretakerPhoneNumber, setCaretakerPhoneNumber] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
   const [selectedAvatarUrl, setSelectedAvatarUrl] = useState<string | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   
   const { signUp } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
-  const handleImageChange = (file: File | null) => {
-    setImageFile(file);
-    if (file) {
-      setImagePreview(URL.createObjectURL(file));
-      setSelectedAvatarUrl(null); // Deselect preset avatar if file is uploaded
-    }
-  };
-
   const handleAvatarSelect = (url: string) => {
     setSelectedAvatarUrl(url);
-    setImagePreview(url);
-    setImageFile(null); // Deselect file if preset avatar is chosen
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -68,14 +54,7 @@ export default function CreateProfilePage() {
     }
     
     try {
-      let photoURL: string | undefined = selectedAvatarUrl || undefined;
-
-      if (imageFile) {
-        const storage = getStorage();
-        const storageRef = ref(storage, `profile-pictures/${Date.now()}_${imageFile.name}`);
-        const snapshot = await uploadBytes(storageRef, imageFile);
-        photoURL = await getDownloadURL(snapshot.ref);
-      }
+      const photoURL: string | undefined = selectedAvatarUrl || undefined;
 
       await signUp(email, password, { username, phoneNumber, caretakerName, caretakerPhoneNumber, photoURL });
       router.push('/home');
@@ -116,10 +95,8 @@ export default function CreateProfilePage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <ImageUpload onImageChange={handleImageChange} initialPreview={imagePreview} />
-              
               <div className="space-y-2">
-                <Label className="text-center block">Or choose an avatar</Label>
+                <Label className="text-center block">Choose an avatar</Label>
                 <div className="flex justify-center gap-2">
                   {presetAvatars.map((url) => (
                     <button

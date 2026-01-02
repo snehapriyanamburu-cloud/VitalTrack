@@ -17,11 +17,13 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
-import ImageUpload from './image-upload';
 import { recognizeMedication } from '@/ai/flows/automatic-medication-recognition';
 import SmartSchedule from './smart-schedule';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { updateDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '../ui/carousel';
+import { Card, CardContent } from '../ui/card';
+import Image from 'next/image';
 
 const medicationSchema = z.object({
   name: z.string().min(1, 'Medication name is required'),
@@ -45,8 +47,10 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   const [loading, setLoading] = useState(false);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(medication?.imageUrl || null);
+  const [imagePreview, setImagePreview] useState<string | null>(medication?.imageUrl || null);
   const firestore = useFirestore();
+  const [isCustom, setIsCustom] = useState(false);
+
 
   const { control, handleSubmit, register, formState: { errors }, setValue } = useForm<MedicationFormData>({
     resolver: zodResolver(medicationSchema),
@@ -66,9 +70,11 @@ export function MedicationForm({ medication }: MedicationFormProps) {
       // For custom file uploads
       const newPreview = URL.createObjectURL(file);
       setImagePreview(newPreview);
+       setIsCustom(true);
     } else if (previewUrl) {
       // For placeholder selections
       setImagePreview(previewUrl);
+       setIsCustom(false);
     }
   };
 
@@ -156,13 +162,40 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       <div className="space-y-2">
         <Label>Medication Image</Label>
-        <ImageUpload onImageChange={handleImageChange} initialPreview={imagePreview} />
-        {!medication && (
-             <Button type="button" variant="outline" className="w-full" onClick={handleRecognizeMedication} disabled={isAiLoading || !imageFile}>
-                {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                Recognize from Image (AI)
-            </Button>
-        )}
+        <p className="text-center text-sm text-muted-foreground">Select a placeholder image</p>
+
+        <Carousel
+            opts={{
+                align: "start",
+                loop: true,
+            }}
+            className="w-full max-w-xs mx-auto"
+        >
+            <CarouselContent>
+                {PlaceHolderImages.map((image) => (
+                    <CarouselItem key={image.id} className="basis-1/3">
+                        <div className="p-1">
+                            <Card 
+                                className={`cursor-pointer ${!isCustom && imagePreview === image.imageUrl ? 'border-primary ring-2 ring-primary' : ''}`}
+                                onClick={() => handleImageChange(null, image.imageUrl)}
+                            >
+                                <CardContent className="flex aspect-square items-center justify-center p-1">
+                                    <Image 
+                                        src={image.imageUrl} 
+                                        alt={image.description}
+                                        width={100}
+                                        height={100}
+                                        className="rounded-md object-cover"
+                                    />
+                                </CardContent>
+                            </Card>
+                        </div>
+                    </CarouselItem>
+                ))}
+            </CarouselContent>
+            <CarouselPrevious />
+            <CarouselNext />
+        </Carousel>
       </div>
 
       <div className="space-y-2">
