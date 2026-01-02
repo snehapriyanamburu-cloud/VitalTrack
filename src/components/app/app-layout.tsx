@@ -5,10 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import BottomNav from './bottom-nav';
-import PasswordLockScreen from './password-lock-screen';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading, appLocked, setAppLocked } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -23,10 +22,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
-  }
-
-  if (appLocked) {
-    return <PasswordLockScreen onUnlock={() => setAppLocked(false)} />;
   }
 
   return (
