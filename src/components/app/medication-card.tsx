@@ -45,12 +45,12 @@ export default function MedicationCard({ medication, onToggleTaken, status }: Me
                   </div>
               </Link>
               <div className="flex items-center gap-2 mt-2">
-                  {medication.morningEnabled && (
+                  {medication.morningEnabled && medication.morningTime && (
                       <div className="text-xs font-semibold bg-gray-200 text-gray-700 px-2 py-1 rounded">
                           Morning: {medication.morningTime}
                       </div>
                   )}
-                  {medication.nightEnabled && (
+                  {medication.nightEnabled && medication.nightTime && (
                       <div className="text-xs font-semibold bg-gray-800 text-white px-2 py-1 rounded">
                           Night: {medication.nightTime}
                       </div>
@@ -64,7 +64,7 @@ export default function MedicationCard({ medication, onToggleTaken, status }: Me
                   size="icon" 
                   variant={isTaken ? 'default' : 'outline'} 
                   className="w-12 h-12"
-                  disabled={isTaken}
+                  disabled={isTaken || status === 'missed'}
               >
                  {status === 'taken' && <Check className="w-6 h-6" />}
                  {status === 'missed' && <X className="w-6 h-6 text-destructive" />}
