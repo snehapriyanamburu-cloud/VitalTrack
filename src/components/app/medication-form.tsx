@@ -13,7 +13,7 @@ import { useFirestore } from '@/firebase';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { useState, ChangeEvent } from 'react';
+import { useState, ChangeEvent, useEffect } from 'react';
 import { Loader2, Sparkles, Camera } from 'lucide-react';
 import { recognizeMedication } from '@/ai/flows/automatic-medication-recognition';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -55,7 +55,8 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   const [loading, setLoading] = useState(false);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(medication?.imageUrl || PlaceHolderImages[0].imageUrl);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imageHint, setImageHint] = useState<string | null>(null);
   const firestore = useFirestore();
 
 
@@ -71,6 +72,17 @@ export function MedicationForm({ medication }: MedicationFormProps) {
       remainingPills: medication?.remainingPills || 30,
     },
   });
+
+  useEffect(() => {
+    if (medication) {
+      setImagePreview(medication.imageUrl);
+      setImageHint(medication.imageHint);
+    } else {
+      const defaultImage = PlaceHolderImages[0];
+      setImagePreview(defaultImage.imageUrl);
+      setImageHint(defaultImage.imageHint);
+    }
+  }, [medication]);
   
   const watchMorningEnabled = watch('morningEnabled');
   const watchNightEnabled = watch('nightEnabled');
@@ -81,6 +93,7 @@ export function MedicationForm({ medication }: MedicationFormProps) {
       const newPreview = URL.createObjectURL(file);
       setImageFile(file);
       setImagePreview(newPreview);
+      setImageHint('custom image');
     }
   };
 
@@ -108,24 +121,24 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   }
 
   const onSubmit = (data: MedicationFormData) => {
-    if (!user) return;
+    if (!user || !imagePreview) return;
     setLoading(true);
     
     router.push('/home');
     const { id: toastId, update } = toast({ title: 'Saving Medication...', description: 'Your medication is being saved.' });
 
     const saveMedication = async () => {
-      let imageUrl: string;
-      let imageHint: string;
+      let finalImageUrl = imagePreview;
+      let finalImageHint = imageHint;
 
       if (imageFile) {
-        // New image was uploaded
+        // New image was uploaded, upload it to storage
         try {
           const storage = getStorage();
           const storageRef = ref(storage, `medication-images/${user.uid}/${Date.now()}_${imageFile.name}`);
           const snapshot = await uploadBytes(storageRef, imageFile);
-          imageUrl = await getDownloadURL(snapshot.ref);
-          imageHint = "custom image";
+          finalImageUrl = await getDownloadURL(snapshot.ref);
+          finalImageHint = "custom image";
         } catch (error) {
           console.error("Image upload failed", error);
           update({ id: toastId, title: 'Error', description: 'Failed to upload image.', variant: 'destructive' });
@@ -133,18 +146,18 @@ export function MedicationForm({ medication }: MedicationFormProps) {
           router.back();
           return;
         }
-      } else {
-        // No new image file, use existing or default
-        imageUrl = imagePreview || PlaceHolderImages[0].imageUrl;
-        const selectedPlaceholder = PlaceHolderImages.find(p => p.imageUrl === imageUrl);
-        imageHint = selectedPlaceholder ? selectedPlaceholder.imageHint : (medication?.imageHint || "custom image");
+      } else if (!medication) {
+         // No new image, and it's a new medication, so use the placeholder
+        const placeholder = PlaceHolderImages.find(p => p.imageUrl === imagePreview);
+        finalImageHint = placeholder ? placeholder.imageHint : "generic pill";
       }
+      // If it's an existing medication and no new file, finalImageUrl and finalImageHint are already set from state
 
       const medData = {
         ...data,
         userId: user.uid,
-        imageUrl: imageUrl,
-        imageHint: imageHint,
+        imageUrl: finalImageUrl,
+        imageHint: finalImageHint,
         morningTime: data.morningEnabled ? data.morningTime : null,
         nightTime: data.nightEnabled ? data.nightTime : null,
       };
@@ -266,5 +279,3 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     </form>
   );
 }
-
-    
