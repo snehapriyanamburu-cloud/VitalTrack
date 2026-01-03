@@ -74,15 +74,15 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   });
 
   useEffect(() => {
-    if (medication) {
-      setImagePreview(medication.imageUrl);
-      setImageHint(medication.imageHint);
-    } else {
-      const defaultImage = PlaceHolderImages[0];
-      setImagePreview(defaultImage.imageUrl);
-      setImageHint(defaultImage.imageHint);
+    if (medication && !imageFile) {
+        setImagePreview(medication.imageUrl);
+        setImageHint(medication.imageHint);
+    } else if (!medication && !imageFile) {
+        const defaultImage = PlaceHolderImages[0];
+        setImagePreview(defaultImage.imageUrl);
+        setImageHint(defaultImage.imageHint);
     }
-  }, [medication]);
+  }, [medication, imageFile]);
   
   const watchMorningEnabled = watch('morningEnabled');
   const watchNightEnabled = watch('nightEnabled');
@@ -141,12 +141,12 @@ export function MedicationForm({ medication }: MedicationFormProps) {
           console.error("Image upload failed", error);
           update({ id: toastId, title: 'Error', description: 'Failed to upload image.', variant: 'destructive' });
           setLoading(false);
-          router.back();
+          router.back(); // Go back so user can retry
           return;
         }
-      } else if (!medication) {
+      } else {
         const placeholder = PlaceHolderImages.find(p => p.imageUrl === imagePreview);
-        finalImageHint = placeholder ? placeholder.imageHint : "generic pill";
+        finalImageHint = placeholder ? placeholder.imageHint : (medication?.imageHint || "generic pill");
       }
 
       const medData = {
