@@ -115,10 +115,11 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     const { id: toastId, update } = toast({ title: 'Saving Medication...', description: 'Your medication is being saved.' });
 
     const saveMedication = async () => {
-      let imageUrl: string | undefined = imagePreview;
-      let imageHint: string | undefined = medication?.imageHint;
+      let imageUrl: string;
+      let imageHint: string;
 
       if (imageFile) {
+        // New image was uploaded
         try {
           const storage = getStorage();
           const storageRef = ref(storage, `medication-images/${user.uid}/${Date.now()}_${imageFile.name}`);
@@ -132,14 +133,11 @@ export function MedicationForm({ medication }: MedicationFormProps) {
           router.back();
           return;
         }
-      } else if (imagePreview) {
-        imageUrl = imagePreview;
-        const selectedPlaceholder = PlaceHolderImages.find(p => p.imageUrl === imagePreview);
-        imageHint = selectedPlaceholder ? selectedPlaceholder.imageHint : (medication?.imageHint || "custom image");
       } else {
-        const randomImage = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)];
-        imageUrl = randomImage.imageUrl;
-        imageHint = randomImage.imageHint;
+        // No new image file, use existing or default
+        imageUrl = imagePreview || PlaceHolderImages[0].imageUrl;
+        const selectedPlaceholder = PlaceHolderImages.find(p => p.imageUrl === imageUrl);
+        imageHint = selectedPlaceholder ? selectedPlaceholder.imageHint : (medication?.imageHint || "custom image");
       }
 
       const medData = {
@@ -268,3 +266,5 @@ export function MedicationForm({ medication }: MedicationFormProps) {
     </form>
   );
 }
+
+    
