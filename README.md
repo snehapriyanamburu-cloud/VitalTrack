@@ -13,3 +13,4 @@ To get started, take a look at src/app/page.tsx.
     <div>
       <p className="font-semibold">{med.name}</p>
       <p # VitalTrac
+# VitalTrack
