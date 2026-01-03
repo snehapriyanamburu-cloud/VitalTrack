@@ -74,12 +74,10 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   });
 
   useEffect(() => {
-    // This effect now correctly initializes the preview and hint.
     if (medication) {
       setImagePreview(medication.imageUrl);
       setImageHint(medication.imageHint);
     } else {
-      // Set a default placeholder for new medications.
       const defaultImage = PlaceHolderImages[0];
       setImagePreview(defaultImage.imageUrl);
       setImageHint(defaultImage.imageHint);
@@ -92,8 +90,6 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // When a new file is selected, we set the file object for upload
-      // and create a temporary URL for the preview.
       setImageFile(file);
       setImagePreview(URL.createObjectURL(file));
       setImageHint('custom image');
@@ -134,7 +130,6 @@ export function MedicationForm({ medication }: MedicationFormProps) {
       let finalImageUrl = imagePreview;
       let finalImageHint = imageHint;
 
-      // This is the key logic: if an imageFile is staged, it MUST be uploaded.
       if (imageFile) {
         try {
           const storage = getStorage();
@@ -164,10 +159,8 @@ export function MedicationForm({ medication }: MedicationFormProps) {
       };
 
       if (medication) {
-        // Update existing document
         updateDocumentNonBlocking(doc(firestore, 'users', user.uid, 'medications', medication.id), medData);
       } else {
-        // Add new document
         addDocumentNonBlocking(collection(firestore, 'users', user.uid, 'medications'), medData);
       }
       
@@ -206,7 +199,7 @@ export function MedicationForm({ medication }: MedicationFormProps) {
         </div>
       </div>
 
-      <Button type="button" variant="outline" className="w-full" onClick={handleRecognizeMedication} disabled={isAiLoading}>
+      <Button type="button" variant="outline" className="w-full" onClick={handleRecognizeMedication} disabled={isAiLoading || !imageFile}>
         {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-yellow-500" />}
         Recognize Medication (AI)
       </Button>
