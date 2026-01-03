@@ -74,10 +74,12 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   });
 
   useEffect(() => {
+    // This effect now correctly initializes the preview and hint.
     if (medication) {
       setImagePreview(medication.imageUrl);
       setImageHint(medication.imageHint);
     } else {
+      // Set a default placeholder for new medications.
       const defaultImage = PlaceHolderImages[0];
       setImagePreview(defaultImage.imageUrl);
       setImageHint(defaultImage.imageHint);
@@ -90,9 +92,10 @@ export function MedicationForm({ medication }: MedicationFormProps) {
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const newPreview = URL.createObjectURL(file);
+      // When a new file is selected, we set the file object for upload
+      // and create a temporary URL for the preview.
       setImageFile(file);
-      setImagePreview(newPreview);
+      setImagePreview(URL.createObjectURL(file));
       setImageHint('custom image');
     }
   };
@@ -131,8 +134,8 @@ export function MedicationForm({ medication }: MedicationFormProps) {
       let finalImageUrl = imagePreview;
       let finalImageHint = imageHint;
 
+      // This is the key logic: if an imageFile is staged, it MUST be uploaded.
       if (imageFile) {
-        // New image was uploaded, upload it to storage
         try {
           const storage = getStorage();
           const storageRef = ref(storage, `medication-images/${user.uid}/${Date.now()}_${imageFile.name}`);
@@ -147,11 +150,9 @@ export function MedicationForm({ medication }: MedicationFormProps) {
           return;
         }
       } else if (!medication) {
-         // No new image, and it's a new medication, so use the placeholder
         const placeholder = PlaceHolderImages.find(p => p.imageUrl === imagePreview);
         finalImageHint = placeholder ? placeholder.imageHint : "generic pill";
       }
-      // If it's an existing medication and no new file, finalImageUrl and finalImageHint are already set from state
 
       const medData = {
         ...data,
@@ -163,8 +164,10 @@ export function MedicationForm({ medication }: MedicationFormProps) {
       };
 
       if (medication) {
+        // Update existing document
         updateDocumentNonBlocking(doc(firestore, 'users', user.uid, 'medications', medication.id), medData);
       } else {
+        // Add new document
         addDocumentNonBlocking(collection(firestore, 'users', user.uid, 'medications'), medData);
       }
       
